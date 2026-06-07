@@ -1,0 +1,321 @@
+from rest_framework import serializers
+from .models import (
+    Role, RolePermission, User, Member, MembershipPackage, Membership, MembershipDue,
+    OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
+    Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
+    FoodItem, DietMasterItem, DietAssignment,
+    MemberQuery, MemberAttendance
+)
+
+class RolePermissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RolePermission
+        fields = '__all__'
+        read_only_fields = ('role',)
+
+class RoleSerializer(serializers.ModelSerializer):
+    permissions = RolePermissionSerializer(many=True, required=False)
+
+    class Meta:
+        model = Role
+        fields = '__all__'
+
+    def create(self, validated_data):
+        # Pop permissions from validated_data to avoid django reverse-relation assignment error
+        validated_data.pop('permissions', None)
+        # Extract permissions array from raw request context
+        permissions_data = self.context.get('request').data.get('permissions', [])
+        role = Role.objects.create(**validated_data)
+        
+        for perm in permissions_data:
+            # Strip role foreign keys if present in sub-arguments to prevent conflicts
+            perm.pop('role', None)
+            RolePermission.objects.create(role=role, **perm)
+        return role
+
+    def update(self, instance, validated_data):
+        validated_data.pop('permissions', None)
+        permissions_data = self.context.get('request').data.get('permissions', [])
+        
+        # Update Role details
+        instance.role_name = validated_data.get('role_name', instance.role_name)
+        instance.description = validated_data.get('description', instance.description)
+        instance.status = validated_data.get('status', instance.status)
+        instance.save()
+
+        # Update associated permissions: delete previous maps and re-insert new matrix state
+        if permissions_data is not None:
+            instance.permissions.all().delete()
+            for perm in permissions_data:
+                perm.pop('role', None)
+                RolePermission.objects.create(role=instance, **perm)
+        
+        return instance
+
+class UserSerializer(serializers.ModelSerializer):
+    role_name = serializers.CharField(source='role.role_name', read_only=True)
+    
+    class Meta:
+        model = User
+        fields = '__all__'
+
+class MemberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Member
+        fields = '__all__'
+        read_only_fields = ('member_code',)
+
+class MembershipPackageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MembershipPackage
+        fields = '__all__'
+
+class MembershipSerializer(serializers.ModelSerializer):
+    member_name = serializers.CharField(source='member.__str__', read_only=True)
+    member_code = serializers.CharField(source='member.member_code', read_only=True)
+    member_gender = serializers.CharField(source='member.gender', read_only=True)
+    package_name = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Membership
+        fields = '__all__'
+        read_only_fields = ('end_date',)
+
+    def get_package_name(self, obj):
+        if obj.package:
+            return obj.package.package_name
+        return f"Custom {obj.custom_duration_months} Months"
+
+    def get_price(self, obj):
+        if obj.package:
+            return obj.package.price
+        return obj.custom_price
+
+class MembershipDueSerializer(serializers.ModelSerializer):
+    member_name = serializers.CharField(source='membership.member.__str__', read_only=True)
+    member_code = serializers.CharField(source='membership.member.member_code', read_only=True)
+    package_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MembershipDue
+        fields = '__all__'
+
+    def get_package_name(self, obj):
+        if obj.membership.package:
+            return obj.membership.package.package_name
+        return f"Custom {obj.membership.custom_duration_months} Months"
+
+class OfferMasterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OfferMaster
+        fields = '__all__'
+
+class PromoCodeMasterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PromoCodeMaster
+        fields = '__all__'
+
+class FoodItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FoodItem
+        fields = '__all__'
+
+class DietMasterItemSerializer(serializers.ModelSerializer):
+    food_name = serializers.CharField(source='food_item.name', read_only=True)
+    food_classification = serializers.CharField(source='food_item.classification', read_only=True)
+    food_unit_type = serializers.CharField(source='food_item.unit_type', read_only=True)
+    food_serving_quantity = serializers.DecimalField(source='food_item.serving_quantity', max_digits=8, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = DietMasterItem
+        fields = '__all__'
+        read_only_fields = ('diet_plan',)
+
+class DietMasterSerializer(serializers.ModelSerializer):
+    items = DietMasterItemSerializer(many=True, required=False)
+    member_name = serializers.CharField(source='member.__str__', read_only=True)
+
+    class Meta:
+        model = DietMaster
+        fields = '__all__'
+
+    def create(self, validated_data):
+        # Extract raw items array from request context
+        items_data = self.context.get('request').data.get('items', [])
+        diet_plan = DietMaster.objects.create(**validated_data)
+        
+        total_calories = 0
+        total_protein = 0.0
+        total_carbs = 0.0
+        total_fat = 0.0
+
+        for item_data in items_data:
+            food_id = item_data.get('food_item')
+            food = FoodItem.objects.get(id=food_id)
+            qty = float(item_data.get('quantity') or 1.0)
+            
+            cal = int(float(food.calories) * qty)
+            carb = float(food.carbs) * qty
+            prot = float(food.protein) * qty
+            fat = float(food.fat) * qty
+
+            total_calories += cal
+            total_protein += prot
+            total_carbs += carb
+            total_fat += fat
+
+            DietMasterItem.objects.create(
+                diet_plan=diet_plan,
+                food_item=food,
+                meal_type=item_data.get('meal_type', 'Breakfast'),
+                quantity=qty,
+                calories=cal,
+                carbs=carb,
+                protein=prot,
+                fat=fat
+            )
+        
+        # Cache totals on parent record
+        diet_plan.calories_target = total_calories
+        diet_plan.protein_grams = int(total_protein)
+        diet_plan.carbs_grams = int(total_carbs)
+        diet_plan.fats_grams = int(total_fat)
+        diet_plan.save()
+        return diet_plan
+
+    def update(self, instance, validated_data):
+        instance.plan_name = validated_data.get('plan_name', instance.plan_name)
+        instance.description = validated_data.get('description', instance.description)
+        instance.is_template = validated_data.get('is_template', instance.is_template)
+        instance.member = validated_data.get('member', instance.member)
+        instance.status = validated_data.get('status', instance.status)
+        instance.save()
+
+        items_data = self.context.get('request').data.get('items')
+        if items_data is not None:
+            instance.items.all().delete()
+            total_calories = 0
+            total_protein = 0.0
+            total_carbs = 0.0
+            total_fat = 0.0
+
+            for item_data in items_data:
+                food_id = item_data.get('food_item')
+                food = FoodItem.objects.get(id=food_id)
+                qty = float(item_data.get('quantity') or 1.0)
+
+                cal = int(float(food.calories) * qty)
+                carb = float(food.carbs) * qty
+                prot = float(food.protein) * qty
+                fat = float(food.fat) * qty
+
+                total_calories += cal
+                total_protein += prot
+                total_carbs += carb
+                total_fat += fat
+
+                DietMasterItem.objects.create(
+                    diet_plan=instance,
+                    food_item=food,
+                    meal_type=item_data.get('meal_type', 'Breakfast'),
+                    quantity=qty,
+                    calories=cal,
+                    carbs=carb,
+                    protein=prot,
+                    fat=fat
+                )
+
+            instance.calories_target = total_calories
+            instance.protein_grams = int(total_protein)
+            instance.carbs_grams = int(total_carbs)
+            instance.fats_grams = int(total_fat)
+            instance.save()
+
+        return instance
+
+class DietAssignmentSerializer(serializers.ModelSerializer):
+    diet_plan_name = serializers.CharField(source='diet_plan.plan_name', read_only=True)
+    member_name = serializers.SerializerMethodField()
+    member_code = serializers.CharField(source='member.member_code', read_only=True)
+    package_name = serializers.CharField(source='package.package_name', read_only=True)
+
+    class Meta:
+        model = DietAssignment
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        if obj.member:
+            return f"{obj.member.first_name} {obj.member.last_name}"
+        return None
+
+class CommunicationMasterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CommunicationMaster
+        fields = '__all__'
+
+class PaymentGatewaySettingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PaymentGatewaySetting
+        fields = '__all__'
+
+class TrainerSerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
+    class Meta:
+        model = Trainer
+        fields = '__all__'
+    def get_full_name(self, obj):
+        return f"{obj.first_name} {obj.last_name}"
+
+class TrainerScheduleSerializer(serializers.ModelSerializer):
+    trainer_name = serializers.SerializerMethodField()
+    class Meta:
+        model = TrainerSchedule
+        fields = '__all__'
+    def get_trainer_name(self, obj):
+        return f"{obj.trainer.first_name} {obj.trainer.last_name}"
+
+class TrainerAttendanceSerializer(serializers.ModelSerializer):
+    trainer_name = serializers.SerializerMethodField()
+    class Meta:
+        model = TrainerAttendance
+        fields = '__all__'
+    def get_trainer_name(self, obj):
+        return f"{obj.trainer.first_name} {obj.trainer.last_name}"
+
+class TrainerLeaveSerializer(serializers.ModelSerializer):
+    trainer_name = serializers.SerializerMethodField()
+    class Meta:
+        model = TrainerLeave
+        fields = '__all__'
+    def get_trainer_name(self, obj):
+        return f"{obj.trainer.first_name} {obj.trainer.last_name}"
+
+class MemberQuerySerializer(serializers.ModelSerializer):
+    member_name = serializers.SerializerMethodField()
+    member_code = serializers.CharField(source='member.member_code', read_only=True)
+    trainer_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MemberQuery
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        return f"{obj.member.first_name} {obj.member.last_name}"
+
+    def get_trainer_name(self, obj):
+        if obj.assigned_trainer:
+            return f"{obj.assigned_trainer.first_name} {obj.assigned_trainer.last_name}"
+        return "Admin / Unassigned"
+
+class MemberAttendanceSerializer(serializers.ModelSerializer):
+    member_name = serializers.SerializerMethodField()
+    member_code = serializers.CharField(source='member.member_code', read_only=True)
+
+    class Meta:
+        model = MemberAttendance
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        return f"{obj.member.first_name} {obj.member.last_name}"
+

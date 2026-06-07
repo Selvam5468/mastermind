@@ -1,0 +1,516 @@
+from django.db import models
+
+class Role(models.Model):
+    """
+    Roles table matching user management specifications.
+    No predefined roles should exist by default.
+    """
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    role_name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True, null=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'roles'
+
+    def __str__(self):
+        return self.role_name
+
+class RolePermission(models.Model):
+    """
+    Role Permissions table governing dynamic module access.
+    """
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name='permissions')
+    module_name = models.CharField(max_length=100) # e.g. "Dashboard", "Member Management", "User Management"
+    submenu_name = models.CharField(max_length=100, blank=True, null=True)
+    can_view = models.BooleanField(default=False)
+    can_create = models.BooleanField(default=False)
+    can_edit = models.BooleanField(default=False)
+    can_delete = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'role_permissions'
+        unique_together = ('role', 'module_name', 'submenu_name')
+
+    def __str__(self):
+        return f"{self.role.role_name} - {self.module_name}"
+
+class User(models.Model):
+    """
+    Users table using plaintext password storage as requested.
+    """
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    username = models.CharField(max_length=100, unique=True)
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    email = models.EmailField(max_length=150)
+    mobile_number = models.CharField(max_length=20)
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, db_column='role_id', related_name='users')
+    password = models.CharField(max_length=255) # plaintext storage exactly as entered
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'users'
+
+    def __str__(self):
+        return self.username
+
+class Member(models.Model):
+    """
+    Members table capturing essential gym details.
+    """
+    GENDER_CHOICES = (
+        ('Male', 'Male'),
+        ('Female', 'Female'),
+        ('Other', 'Other'),
+    )
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    member_code = models.CharField(max_length=50, unique=True, blank=True)
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    gender = models.CharField(max_length=20, choices=GENDER_CHOICES)
+    date_of_birth = models.DateField()
+    mobile_number = models.CharField(max_length=20)
+    email = models.EmailField(max_length=150)
+    address = models.TextField()
+    occupation = models.CharField(max_length=100, blank=True, null=True)
+    emergency_contact = models.CharField(max_length=100) # Name + Phone
+    joining_date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    height = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # in cm
+    weight = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # in kg
+    fitness_goal = models.CharField(max_length=255, null=True, blank=True) # e.g. "Muscle Gain"
+    profile_picture = models.TextField(blank=True, null=True)
+    password = models.CharField(max_length=255, default='@login')
+    is_first_login = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'members'
+
+    def save(self, *args, **kwargs):
+        # Auto-generate a beautiful MU-FI Member Code
+        if not self.member_code:
+            super().save(*args, **kwargs) # Save first to get an ID
+            self.member_code = f"MUFI-MEM-{self.id:04d}"
+            # Save again with code
+            super().save(update_fields=['member_code'])
+        else:
+            super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.first_name} {self.last_name}"
+
+class MembershipPackage(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    package_name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True, null=True)
+    duration_months = models.IntegerField(default=1)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'membership_packages'
+
+    def __str__(self):
+        return self.package_name
+
+class Membership(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Expired', 'Expired'),
+        ('Cancelled', 'Cancelled'),
+    )
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='memberships')
+    package = models.ForeignKey(MembershipPackage, on_delete=models.PROTECT, null=True, blank=True, related_name='memberships')
+    custom_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    custom_duration_months = models.IntegerField(null=True, blank=True)
+    admission_fees = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    auto_renew = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'memberships'
+
+    def __str__(self):
+        pkg_name = self.package.package_name if self.package else f"Custom {self.custom_duration_months} Months"
+        return f"{self.member.first_name} - {pkg_name}"
+
+class MembershipDue(models.Model):
+    STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('Paid', 'Paid'),
+        ('Overdue', 'Overdue'),
+    )
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name='dues')
+    due_date = models.DateField()
+    amount_due = models.DecimalField(max_digits=10, decimal_places=2)
+    amount_paid = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Pending')
+    payment_method = models.CharField(max_length=50, blank=True, null=True, default='Cash')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'membership_dues'
+
+    def __str__(self):
+        return f"Due for {self.membership.member.first_name} - {self.amount_due} ({self.status})"
+
+class OfferMaster(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    offer_name = models.CharField(max_length=100, unique=True)
+    discount_percentage = models.DecimalField(max_digits=5, decimal_places=2)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'offer_master'
+
+    def __str__(self):
+        return self.offer_name
+
+class PromoCodeMaster(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    code = models.CharField(max_length=50, unique=True)
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    expiration_date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'promo_code_master'
+
+    def __str__(self):
+        return self.code
+
+class DietMaster(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    plan_name = models.CharField(max_length=100) # removed unique=True to allow duplicate custom names
+    description = models.TextField(blank=True, null=True)
+    is_template = models.BooleanField(default=True)
+    member = models.ForeignKey(Member, on_delete=models.SET_NULL, null=True, blank=True, related_name='custom_diet_plans')
+    calories_target = models.IntegerField(default=2000)
+    protein_grams = models.IntegerField(default=150)
+    carbs_grams = models.IntegerField(default=200)
+    fats_grams = models.IntegerField(default=70)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'diet_master'
+
+    def __str__(self):
+        return self.plan_name
+
+class FoodItem(models.Model):
+    CLASSIFICATION_CHOICES = (
+        ('Veg', 'Veg'),
+        ('Non-Veg', 'Non-Veg'),
+    )
+    UNIT_CHOICES = (
+        ('Number', 'Number'),
+        ('Gram', 'Gram'),
+        ('Millilitre', 'Millilitre'),
+    )
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    name = models.CharField(max_length=100, unique=True)
+    classification = models.CharField(max_length=20, choices=CLASSIFICATION_CHOICES, default='Veg')
+    unit_type = models.CharField(max_length=20, choices=UNIT_CHOICES, default='Gram')
+    serving_quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1.0)
+    calories = models.IntegerField(default=0)
+    carbs = models.DecimalField(max_digits=8, decimal_places=2, default=0.0)
+    protein = models.DecimalField(max_digits=8, decimal_places=2, default=0.0)
+    fat = models.DecimalField(max_digits=8, decimal_places=2, default=0.0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'food_items'
+
+    def __str__(self):
+        return self.name
+
+class DietMasterItem(models.Model):
+    MEAL_CHOICES = (
+        ('Breakfast', 'Breakfast'),
+        ('Lunch', 'Lunch'),
+        ('Evening Snack', 'Evening Snack'),
+        ('Dinner', 'Dinner'),
+    )
+    diet_plan = models.ForeignKey(DietMaster, on_delete=models.CASCADE, related_name='items')
+    food_item = models.ForeignKey(FoodItem, on_delete=models.CASCADE, related_name='diet_items')
+    meal_type = models.CharField(max_length=30, choices=MEAL_CHOICES, default='Breakfast')
+    quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1.0)
+    calories = models.IntegerField(default=0)
+    carbs = models.DecimalField(max_digits=8, decimal_places=2, default=0.0)
+    protein = models.DecimalField(max_digits=8, decimal_places=2, default=0.0)
+    fat = models.DecimalField(max_digits=8, decimal_places=2, default=0.0)
+
+    class Meta:
+        db_table = 'diet_master_items'
+
+    def __str__(self):
+        return f"{self.diet_plan.plan_name} - {self.meal_type} - {self.food_item.name}"
+
+class DietAssignment(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+        ('Completed', 'Completed'),
+    )
+    diet_plan = models.ForeignKey(DietMaster, on_delete=models.CASCADE, related_name='assignments')
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, null=True, blank=True, related_name='diet_assignments')
+    package = models.ForeignKey(MembershipPackage, on_delete=models.CASCADE, null=True, blank=True, related_name='diet_assignments')
+    assigned_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    notes = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'diet_assignments'
+
+    def __str__(self):
+        assignee = self.member.first_name if self.member else (self.package.package_name if self.package else "None")
+        return f"Assignment: {self.diet_plan.plan_name} to {assignee}"
+
+class CommunicationMaster(models.Model):
+    CHANNEL_CHOICES = (
+        ('SMS', 'SMS'),
+        ('Email', 'Email'),
+    )
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    template_name = models.CharField(max_length=100, unique=True)
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default='Email')
+    subject = models.CharField(max_length=200, blank=True, null=True)
+    body_template = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'communication_master'
+
+    def __str__(self):
+        return self.template_name
+
+class PaymentGatewaySetting(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    gateway_name = models.CharField(max_length=50, unique=True)
+    client_id_key = models.TextField()
+    secret_key = models.TextField()
+    webhook_secret = models.CharField(max_length=255, blank=True, null=True)
+    sandbox_mode = models.BooleanField(default=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'payment_gateway_settings'
+
+    def __str__(self):
+        return self.gateway_name
+
+class Trainer(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    )
+    EMPLOYMENT_CHOICES = (
+        ('Full-Time', 'Full-Time'),
+        ('Part-Time', 'Part-Time'),
+    )
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    email = models.EmailField(max_length=150)
+    mobile_number = models.CharField(max_length=20)
+    address = models.TextField()
+    qualification = models.CharField(max_length=255)
+    previous_experience = models.TextField(blank=True, null=True)
+    certifications = models.TextField(blank=True, null=True)
+    specializations = models.TextField(blank=True, null=True)
+    employment_type = models.CharField(max_length=50, choices=EMPLOYMENT_CHOICES, default='Full-Time')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    leave_balance = models.IntegerField(default=12)
+    password = models.CharField(max_length=255, default='@login')
+    is_first_login = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'trainers'
+
+    def __str__(self):
+        return f"{self.first_name} {self.last_name}"
+
+class TrainerSchedule(models.Model):
+    SCHEDULE_CHOICES = (
+        ('Weekly', 'Weekly'),
+        ('Monthly', 'Monthly'),
+        ('Custom', 'Custom'),
+    )
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='schedules')
+    schedule_type = models.CharField(max_length=20, choices=SCHEDULE_CHOICES, default='Weekly')
+    start_date = models.DateField()
+    end_date = models.DateField()
+    shift_name = models.CharField(max_length=100)
+    batch_or_class = models.CharField(max_length=100)
+    branch = models.CharField(max_length=100)
+    notes = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'trainer_schedules'
+
+    def __str__(self):
+        return f"{self.trainer.first_name} - {self.shift_name} ({self.start_date} to {self.end_date})"
+
+class TrainerAttendance(models.Model):
+    STATUS_CHOICES = (
+        ('Present', 'Present'),
+        ('Absent', 'Absent'),
+        ('Late Arrival', 'Late Arrival'),
+        ('Early Departure', 'Early Departure'),
+    )
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='attendances')
+    date = models.DateField()
+    check_in = models.TimeField(null=True, blank=True)
+    check_out = models.TimeField(null=True, blank=True)
+    working_hours = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Present')
+    biometric_log = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'trainer_attendance'
+        unique_together = ('trainer', 'date')
+
+    def __str__(self):
+        return f"{self.trainer.first_name} - {self.date} ({self.status})"
+
+class TrainerLeave(models.Model):
+    STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('Approved', 'Approved'),
+        ('Rejected', 'Rejected'),
+    )
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='leaves')
+    leave_type = models.CharField(max_length=100)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Pending')
+    applied_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'trainer_leaves'
+
+    def __str__(self):
+        return f"{self.trainer.first_name} - {self.leave_type} ({self.status})"
+
+class MemberQuery(models.Model):
+    QUERY_TYPE_CHOICES = (
+        ('Attendance Issues', 'Attendance Issues'),
+        ('Biometric Access Problems', 'Biometric Access Problems'),
+        ('Diet Plans', 'Diet Plans'),
+        ('Training Schedules', 'Training Schedules'),
+        ('Membership Concerns', 'Membership Concerns'),
+        ('General Gym Services', 'General Gym Services'),
+    )
+    STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('In Progress', 'In Progress'),
+        ('Resolved', 'Resolved'),
+    )
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='queries')
+    query_type = models.CharField(max_length=50, choices=QUERY_TYPE_CHOICES, default='General Gym Services')
+    subject = models.CharField(max_length=255)
+    message = models.TextField()
+    assigned_trainer = models.ForeignKey(Trainer, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_queries')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Pending')
+    response = models.TextField(blank=True, null=True)
+    responded_by = models.CharField(max_length=150, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'member_queries'
+
+    def __str__(self):
+        return f"{self.member.first_name} - {self.query_type} ({self.status})"
+
+class MemberAttendance(models.Model):
+    STATUS_CHOICES = (
+        ('Present', 'Present'),
+        ('Absent', 'Absent'),
+    )
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='attendances')
+    date = models.DateField()
+    check_in = models.TimeField()
+    check_out = models.TimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Present')
+    biometric_log = models.TextField(blank=True, null=True)
+    is_violation = models.BooleanField(default=False)
+    violation_details = models.CharField(max_length=255, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'member_attendance'
+        unique_together = ('member', 'date')
+
+    def __str__(self):
+        return f"{self.member.first_name} - {self.date} ({self.status})"
