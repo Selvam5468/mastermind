@@ -320,3 +320,292 @@ class MasterSettingsEcosystemTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(response.data["sandbox_mode"])
 
+class StaffManagementTests(APITestCase):
+    def setUp(self):
+        self.users_url = "/api/users/"
+        self.login_url = reverse('login')
+
+    def test_create_trainer_staff_provisions_trainer_profile(self):
+        """
+        Creating a staff user with role 'Trainer' must create a corresponding Trainer record
+        and set default credentials (username = mobile_number, password = @login).
+        """
+        payload = {
+            "first_name": "Geralt",
+            "last_name": "of Rivia",
+            "email": "geralt@kaermorhen.com",
+            "mobile_number": "9876543219",
+            "role_name": "Trainer",
+            "address": "Kaer Morhen",
+            "qualification": "Witcher Academy",
+            "previous_experience": "Monster hunting",
+            "certifications": "School of the Wolf",
+            "specializations": "Swordplay",
+            "employment_type": "Full-Time",
+            "aadhar_number": "123456789012",
+            "date_of_birth": "1990-01-01",
+            "status": "Active"
+        }
+        response = self.client.post(self.users_url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["username"], "9876543219")
+        self.assertEqual(response.data["password"], "@login")
+
+        # Verify User exists in database
+        from .models import User, Trainer
+        user = User.objects.filter(username="9876543219").first()
+        self.assertIsNotNone(user)
+        self.assertEqual(user.aadhar_number, "123456789012")
+        self.assertEqual(user.date_of_birth.strftime("%Y-%m-%d"), "1990-01-01")
+
+        # Verify corresponding Trainer exists in Trainer database with same fields
+        trainer = Trainer.objects.filter(mobile_number="9876543219").first()
+        self.assertIsNotNone(trainer)
+        self.assertEqual(trainer.first_name, "Geralt")
+        self.assertEqual(trainer.last_name, "of Rivia")
+        self.assertEqual(trainer.qualification, "Witcher Academy")
+        self.assertEqual(trainer.specializations, "Swordplay")
+        self.assertEqual(trainer.aadhar_number, "123456789012")
+        self.assertEqual(trainer.date_of_birth.strftime("%Y-%m-%d"), "1990-01-01")
+
+    def test_create_receptionist_staff_does_not_provision_trainer(self):
+        """
+        Creating a receptionist staff user must not create a Trainer profile.
+        """
+        payload = {
+            "first_name": "Yennefer",
+            "last_name": "of Vengerberg",
+            "email": "yen@vengerberg.com",
+            "mobile_number": "9876543218",
+            "role_name": "Receptionist",
+            "address": "Vengerberg",
+            "status": "Active"
+        }
+        response = self.client.post(self.users_url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        from .models import User, Trainer
+        self.assertTrue(User.objects.filter(username="9876543218").exists())
+        self.assertFalse(Trainer.objects.filter(mobile_number="9876543218").exists())
+
+    def test_update_trainer_staff_syncs_trainer_profile(self):
+        """
+        Updating staff details for a trainer must sync the changes to the Trainer record.
+        """
+        # Create trainer first
+        payload = {
+            "first_name": "Geralt",
+            "last_name": "of Rivia",
+            "email": "geralt@kaermorhen.com",
+            "mobile_number": "9876543219",
+            "role_name": "Trainer",
+            "address": "Kaer Morhen",
+            "qualification": "Witcher Academy",
+            "status": "Active"
+        }
+        response = self.client.post(self.users_url, payload, format='json')
+        user_id = response.data["id"]
+
+        # Update
+        update_payload = {
+            "first_name": "Geralt",
+            "last_name": "Rivia Updated",
+            "email": "geralt@kaermorhen.com",
+            "mobile_number": "9876543219",
+            "role_name": "Trainer",
+            "address": "Kaer Morhen Castle",
+            "qualification": "Grandmaster",
+            "status": "Active"
+        }
+        response = self.client.put(f"{self.users_url}{user_id}/", update_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        from .models import Trainer
+        trainer = Trainer.objects.filter(mobile_number="9876543219").first()
+        self.assertIsNotNone(trainer)
+        self.assertEqual(trainer.last_name, "Rivia Updated")
+        self.assertEqual(trainer.address, "Kaer Morhen Castle")
+        self.assertEqual(trainer.qualification, "Grandmaster")
+
+    def test_delete_trainer_staff_deletes_trainer_profile(self):
+        """
+        Deleting a trainer staff member deletes their Trainer profile.
+        """
+        payload = {
+            "first_name": "Geralt",
+            "last_name": "of Rivia",
+            "email": "geralt@kaermorhen.com",
+            "mobile_number": "9876543219",
+            "role_name": "Trainer",
+            "status": "Active"
+        }
+        response = self.client.post(self.users_url, payload, format='json')
+        user_id = response.data["id"]
+
+        from .models import User, Trainer
+        self.assertTrue(User.objects.filter(id=user_id).exists())
+        self.assertTrue(Trainer.objects.filter(mobile_number="9876543219").exists())
+
+        # Delete
+        response = self.client.delete(f"{self.users_url}{user_id}/")
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(User.objects.filter(id=user_id).exists())
+        self.assertFalse(Trainer.objects.filter(mobile_number="9876543219").exists())
+
+    def test_login_as_staff_grants_full_permissions(self):
+        """
+        Logging in as a staff user (e.g. receptionist or trainer) must return JWT with all module/submenu permissions.
+        """
+        # Create a receptionist staff user in DB
+        payload = {
+            "first_name": "Yennefer",
+            "last_name": "of Vengerberg",
+            "email": "yen@vengerberg.com",
+            "mobile_number": "9876543218",
+            "role_name": "Receptionist",
+            "status": "Active"
+        }
+        self.client.post(self.users_url, payload, format='json')
+
+        # Login
+        login_payload = {
+            "username": "9876543218",
+            "password": "@login"
+        }
+        response = self.client.post(self.login_url, login_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("permissions", response.data)
+        self.assertIn("Dashboard", response.data["permissions"])
+        self.assertIn("Staff Management", response.data["permissions"])
+
+class AccountsLedgerTests(APITestCase):
+    def setUp(self):
+        from .models import Member, MembershipPackage
+        self.ledger_url = "/api/ledger/"
+        self.memberships_url = "/api/memberships/"
+        self.dues_url = "/api/dues/"
+        
+        # Preseed member and package for testing auto-credits
+        self.member = Member.objects.create(
+            first_name="Arthur",
+            last_name="Pendragon",
+            gender="Male",
+            date_of_birth="1995-05-15",
+            mobile_number="9876543220",
+            email="arthur@camelot.org",
+            address="Camelot Castle",
+            emergency_contact="Merlin (9876543221)",
+            joining_date="2026-06-01",
+            status="Active"
+        )
+        self.package = MembershipPackage.objects.create(
+            package_name="Excalibur VIP",
+            description="Legendary tier package",
+            duration_months=6,
+            price=600.00,
+            status="Active"
+        )
+
+    def test_manual_expenditure_debit_records_correctly(self):
+        """
+        Manually adding an expenditure must log a Debit in the AccountLedger
+        with correct opening and closing balance arithmetic.
+        """
+        payload = {
+            "date": "2026-06-01",
+            "recipient_name": "Round Table Construction",
+            "transaction_type": "Debit",
+            "amount": "250.00",
+            "payment_handler": "Merlin",
+            "remarks": "Repairing round table legs"
+        }
+        response = self.client.post(self.ledger_url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["invoice_number"], "MUFI-TXN-00001")
+        self.assertEqual(float(response.data["opening_balance"]), 0.00)
+        self.assertEqual(float(response.data["closing_balance"]), -250.00)
+
+        # Add a second debit to test sequence
+        payload2 = {
+            "date": "2026-06-02",
+            "recipient_name": "Camelot Shield Cleaners",
+            "transaction_type": "Debit",
+            "amount": "100.00",
+            "payment_handler": "Merlin",
+            "remarks": "Polishing armor"
+        }
+        response2 = self.client.post(self.ledger_url, payload2, format='json')
+        self.assertEqual(response2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(float(response2.data["opening_balance"]), -250.00)
+        self.assertEqual(float(response2.data["closing_balance"]), -350.00)
+
+    def test_membership_creation_with_payment_auto_logs_credit(self):
+        """
+        Registering a membership with paid collected amount must automatically log a credit in AccountLedger.
+        """
+        payload = {
+            "member": self.member.id,
+            "package": self.package.id,
+            "start_date": "2026-06-01",
+            "collected_amount": "600.00",
+            "payment_method": "Cash",
+            "status": "Active"
+        }
+        response = self.client.post(self.memberships_url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        # Verify credit transaction exists in ledger
+        from .models import AccountLedger
+        txn = AccountLedger.objects.filter(recipient_name="Arthur Pendragon").first()
+        self.assertIsNotNone(txn)
+        self.assertEqual(txn.transaction_type, "Credit")
+        self.assertEqual(float(txn.amount), 600.00)
+        self.assertEqual(float(txn.opening_balance), 0.00)
+        self.assertEqual(float(txn.closing_balance), 600.00)
+
+    def test_membership_due_update_payment_auto_logs_credit(self):
+        """
+        Updating a pending due to paid should auto-record the collected payment in the ledger.
+        """
+        # Create membership with 0 paid collected_amount first (pending status)
+        payload = {
+            "member": self.member.id,
+            "package": self.package.id,
+            "start_date": "2026-06-01",
+            "collected_amount": "0.00",
+            "payment_method": "Cash",
+            "status": "Active"
+        }
+        self.client.post(self.memberships_url, payload, format='json')
+        
+        # Check that no credit is in ledger yet
+        from .models import AccountLedger, MembershipDue
+        self.assertEqual(AccountLedger.objects.count(), 0)
+
+        # Get the due object
+        due = MembershipDue.objects.first()
+        self.assertIsNotNone(due)
+        self.assertEqual(float(due.amount_paid), 0.00)
+
+        # Update the due to paid (collecting 600.00)
+        due_payload = {
+            "membership": due.membership.id,
+            "due_date": due.due_date.strftime("%Y-%m-%d"),
+            "amount_due": str(due.amount_due),
+            "amount_paid": "600.00",
+            "status": "Paid",
+            "payment_method": "Gpay"
+        }
+        response = self.client.put(f"{self.dues_url}{due.id}/", due_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # Check ledger transaction exists for diff amount (600.00)
+        txn = AccountLedger.objects.filter(recipient_name="Arthur Pendragon").first()
+        self.assertIsNotNone(txn)
+        self.assertEqual(txn.transaction_type, "Credit")
+        self.assertEqual(float(txn.amount), 600.00)
+        self.assertEqual(float(txn.opening_balance), 0.00)
+        self.assertEqual(float(txn.closing_balance), 600.00)
+
+

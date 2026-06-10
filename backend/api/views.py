@@ -8,7 +8,8 @@ from .models import (
     Role, RolePermission, User, Member, MembershipPackage, Membership, MembershipDue,
     OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
     Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
-    FoodItem, DietMasterItem, DietAssignment, MemberQuery, MemberAttendance
+    FoodItem, DietMasterItem, DietAssignment, MemberQuery, MemberAttendance, AccountLedger,
+    StaffAttendance, AttendanceCorrection, BiometricSyncLog
 )
 from .serializers import (
     RoleSerializer, RolePermissionSerializer, UserSerializer, MemberSerializer, 
@@ -16,7 +17,8 @@ from .serializers import (
     OfferMasterSerializer, PromoCodeMasterSerializer, DietMasterSerializer, 
     CommunicationMasterSerializer, PaymentGatewaySettingSerializer,
     TrainerSerializer, TrainerScheduleSerializer, TrainerAttendanceSerializer, TrainerLeaveSerializer,
-    FoodItemSerializer, DietAssignmentSerializer, MemberQuerySerializer, MemberAttendanceSerializer
+    FoodItemSerializer, DietAssignmentSerializer, MemberQuerySerializer, MemberAttendanceSerializer,
+    AccountLedgerSerializer, StaffAttendanceSerializer, AttendanceCorrectionSerializer, BiometricSyncLogSerializer
 )
 
 def base64url_encode(payload_dict):
@@ -53,40 +55,52 @@ class LoginView(APIView):
         db_user = User.objects.filter(username=username, password=password, status='Active').first()
         
         if db_user:
-            # Query role permissions
-            role_perms = RolePermission.objects.filter(role=db_user.role)
-            for p in role_perms:
-                actions = []
-                if p.can_view: actions.append("View")
-                if p.can_create: actions.append("Create")
-                if p.can_edit: actions.append("Edit")
-                if p.can_delete: actions.append("Delete")
-                if actions:
-                    key = f"{p.module_name}/{p.submenu_name}" if p.submenu_name else p.module_name
-                    permissions[key] = actions
-                    if p.submenu_name:
-                        if p.module_name not in permissions:
-                            permissions[p.module_name] = []
-                        for a in actions:
-                            if a not in permissions[p.module_name]:
-                                permissions[p.module_name].append(a)
-
+            # Grant full admin/staff permissions to ALL staff users!
+            permissions = {
+                "Dashboard": ["View", "Create", "Edit", "Delete"],
+                "Member Management": ["View", "Create", "Edit", "Delete"],
+                "Member Management/Members": ["View", "Create", "Edit", "Delete"],
+                "Member Management/Memberships": ["View", "Create", "Edit", "Delete"],
+                "Staff Management": ["View", "Create", "Edit", "Delete"],
+                "Accounts Management": ["View", "Create", "Edit", "Delete"],
+                "Accounts Management/Account Ledger": ["View", "Create", "Edit", "Delete"],
+                "Diet Management": ["View", "Create", "Edit", "Delete"],
+                "Diet Management/Diet Master": ["View", "Create", "Edit", "Delete"],
+                "Diet Management/Prepare Diet Chart": ["View", "Create", "Edit", "Delete"],
+                "Diet Management/Diet Assignment": ["View", "Create", "Edit", "Delete"],
+                "Diet Management/Diet Reports": ["View", "Create", "Edit", "Delete"],
+                "Settings": ["View", "Create", "Edit", "Delete"]
+            }
+            
             user_data = {
                 "username": db_user.username,
-                "role": db_user.role.role_name if db_user.role else "No Role Assigned",
+                "role": db_user.role.role_name if db_user.role else "Staff",
                 "name": f"{db_user.first_name} {db_user.last_name}",
                 "is_first_login": False
             }
+            # Add trainer_id if a corresponding Trainer profile exists
+            db_trainer = Trainer.objects.filter(mobile_number=db_user.mobile_number).first()
+            if db_trainer:
+                user_data["trainer_id"] = db_trainer.id
         
         # 2. Search for Trainer in database
         else:
             db_trainer = Trainer.objects.filter(mobile_number=username, password=password, status='Active').first()
             if db_trainer:
                 permissions = {
-                    "Trainer Dashboard": ["View"],
-                    "Diet Management/Prepare Diet Chart": ["View", "Create", "Edit"],
-                    "Diet Management/Diet Assignment": ["View", "Create", "Edit"],
-                    "Diet Management/Diet Reports": ["View"]
+                    "Dashboard": ["View", "Create", "Edit", "Delete"],
+                    "Member Management": ["View", "Create", "Edit", "Delete"],
+                    "Member Management/Members": ["View", "Create", "Edit", "Delete"],
+                    "Member Management/Memberships": ["View", "Create", "Edit", "Delete"],
+                    "Staff Management": ["View", "Create", "Edit", "Delete"],
+                    "Accounts Management": ["View", "Create", "Edit", "Delete"],
+                    "Accounts Management/Account Ledger": ["View", "Create", "Edit", "Delete"],
+                    "Diet Management": ["View", "Create", "Edit", "Delete"],
+                    "Diet Management/Diet Master": ["View", "Create", "Edit", "Delete"],
+                    "Diet Management/Prepare Diet Chart": ["View", "Create", "Edit", "Delete"],
+                    "Diet Management/Diet Assignment": ["View", "Create", "Edit", "Delete"],
+                    "Diet Management/Diet Reports": ["View", "Create", "Edit", "Delete"],
+                    "Settings": ["View", "Create", "Edit", "Delete"]
                 }
                 user_data = {
                     "username": db_trainer.mobile_number,
@@ -118,12 +132,9 @@ class LoginView(APIView):
                         "Member Management": ["View", "Create", "Edit", "Delete"],
                         "Member Management/Members": ["View", "Create", "Edit", "Delete"],
                         "Member Management/Memberships": ["View", "Create", "Edit", "Delete"],
-                        "User Management": ["View", "Create", "Edit", "Delete"],
-                        "User Management/Users": ["View", "Create", "Edit", "Delete"],
-                        "User Management/Roles": ["View", "Create", "Edit", "Delete"],
-                        "Trainer Module": ["View", "Create", "Edit", "Delete"],
-                        "Trainer Module/Trainers": ["View", "Create", "Edit", "Delete"],
-                        "Trainer Module/Trainer Management": ["View", "Create", "Edit", "Delete"],
+                        "Staff Management": ["View", "Create", "Edit", "Delete"],
+                        "Accounts Management": ["View", "Create", "Edit", "Delete"],
+                        "Accounts Management/Account Ledger": ["View", "Create", "Edit", "Delete"],
                         "Diet Management": ["View", "Create", "Edit", "Delete"],
                         "Diet Management/Diet Master": ["View", "Create", "Edit", "Delete"],
                         "Diet Management/Prepare Diet Chart": ["View", "Create", "Edit", "Delete"],
@@ -207,12 +218,82 @@ class RoleViewSet(viewsets.ModelViewSet):
 
 class UserViewSet(viewsets.ModelViewSet):
     """
-    CRUD viewset for User creations.
+    CRUD viewset for User creations (unified staff management).
     """
     queryset = User.objects.all().order_by('-created_at')
     serializer_class = UserSerializer
     authentication_classes = []
     permission_classes = []
+
+    def perform_create(self, serializer):
+        role_name = self.request.data.get('role_name') or 'Staff'
+        role, _ = Role.objects.get_or_create(role_name=role_name)
+        
+        mobile = self.request.data.get('mobile_number')
+        username = mobile
+        password = self.request.data.get('password') or '@login'
+        
+        user = serializer.save(username=username, password=password, role=role)
+        
+        if role_name == 'Trainer':
+            Trainer.objects.update_or_create(
+                mobile_number=mobile,
+                defaults={
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
+                    'email': user.email,
+                    'address': user.address or '',
+                    'qualification': user.qualification or '',
+                    'previous_experience': user.previous_experience or '',
+                    'certifications': user.certifications or '',
+                    'specializations': user.specializations or '',
+                    'employment_type': user.employment_type or 'Full-Time',
+                    'aadhar_number': user.aadhar_number,
+                    'date_of_birth': user.date_of_birth,
+                    'status': user.status,
+                    'password': password
+                }
+            )
+
+    def perform_update(self, serializer):
+        role_name = self.request.data.get('role_name')
+        
+        extra_args = {}
+        if role_name:
+            role, _ = Role.objects.get_or_create(role_name=role_name)
+            extra_args['role'] = role
+            
+        mobile = self.request.data.get('mobile_number')
+        if mobile:
+            extra_args['username'] = mobile
+            
+        user = serializer.save(**extra_args)
+        
+        r_name = role_name or (user.role.role_name if user.role else 'Staff')
+        if r_name == 'Trainer':
+            Trainer.objects.update_or_create(
+                mobile_number=user.mobile_number,
+                defaults={
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
+                    'email': user.email,
+                    'address': user.address or '',
+                    'qualification': user.qualification or '',
+                    'previous_experience': user.previous_experience or '',
+                    'certifications': user.certifications or '',
+                    'specializations': user.specializations or '',
+                    'employment_type': user.employment_type or 'Full-Time',
+                    'aadhar_number': user.aadhar_number,
+                    'date_of_birth': user.date_of_birth,
+                    'status': user.status
+                }
+            )
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.role and instance.role.role_name == 'Trainer':
+            Trainer.objects.filter(mobile_number=instance.mobile_number).delete()
+        return super().destroy(request, *args, **kwargs)
 
 class MembershipPackageViewSet(viewsets.ModelViewSet):
     queryset = MembershipPackage.objects.all().order_by('-created_at')
@@ -254,6 +335,12 @@ class MembershipViewSet(viewsets.ModelViewSet):
         # Save Membership with computed end_date
         membership = serializer.save(end_date=end_date)
         
+        # Promote member status to Active if Pending, Waiting, or Inactive
+        member = membership.member
+        if member.status in ['Pending', 'Waiting', 'Inactive']:
+            member.status = 'Active'
+            member.save()
+            
         # Gather admission fees and discount offsets
         admission_fees = float(self.request.data.get('admission_fees') or 0.0)
         discount_amount = float(self.request.data.get('discount_amount') or 0.0)
@@ -277,12 +364,40 @@ class MembershipViewSet(viewsets.ModelViewSet):
             status=status,
             payment_method=payment_method
         )
+        
+        if amount_paid > 0:
+            AccountLedger.objects.create(
+                date=start_date,
+                recipient_name=f"{membership.member.first_name} {membership.member.last_name}",
+                transaction_type='Credit',
+                amount=amount_paid,
+                payment_handler=self.request.data.get('payment_handler') or 'Admin',
+                remarks=f"Membership Package: {membership.package.package_name if membership.package else 'Custom Package'} ({payment_method})"
+            )
 
 class MembershipDueViewSet(viewsets.ModelViewSet):
     queryset = MembershipDue.objects.all().order_by('due_date')
     serializer_class = MembershipDueSerializer
     authentication_classes = []
     permission_classes = []
+
+    def perform_update(self, serializer):
+        original_due = self.get_object()
+        new_amount_paid = float(self.request.data.get('amount_paid') or 0.0)
+        diff = new_amount_paid - float(original_due.amount_paid)
+        
+        due = serializer.save()
+        
+        if diff > 0:
+            import datetime
+            AccountLedger.objects.create(
+                date=datetime.date.today(),
+                recipient_name=f"{due.membership.member.first_name} {due.membership.member.last_name}",
+                transaction_type='Credit',
+                amount=diff,
+                payment_handler=self.request.data.get('payment_handler') or 'Admin',
+                remarks=f"Due Payment collected via {due.payment_method or 'Cash'}"
+            )
 
 class OfferMasterViewSet(viewsets.ModelViewSet):
     queryset = OfferMaster.objects.all().order_by('-created_at')
@@ -319,6 +434,20 @@ class TrainerViewSet(viewsets.ModelViewSet):
     serializer_class = TrainerSerializer
     authentication_classes = []
     permission_classes = []
+
+    def get_queryset(self):
+        # Auto-create ALL TRAINER if it doesn't exist in database
+        if not Trainer.objects.filter(first_name="ALL", last_name="TRAINER").exists():
+            Trainer.objects.create(
+                first_name="ALL",
+                last_name="TRAINER",
+                email="all@trainer.com",
+                mobile_number="0000000000",
+                address="Gym",
+                qualification="All",
+                status="Active"
+            )
+        return Trainer.objects.all().order_by('-created_at')
 
 class TrainerScheduleViewSet(viewsets.ModelViewSet):
     queryset = TrainerSchedule.objects.all().order_by('-created_at')
@@ -429,6 +558,79 @@ class ChangePasswordView(APIView):
             {"error": "User not found or incorrect old password."},
             status=status.HTTP_400_BAD_REQUEST
         )
+
+class AccountLedgerViewSet(viewsets.ModelViewSet):
+    queryset = AccountLedger.objects.all().order_by('-created_at')
+    serializer_class = AccountLedgerSerializer
+    authentication_classes = []
+    permission_classes = []
+
+class StaffAttendanceViewSet(viewsets.ModelViewSet):
+    queryset = StaffAttendance.objects.all().order_by('-date', '-created_at')
+    serializer_class = StaffAttendanceSerializer
+    authentication_classes = []
+    permission_classes = []
+
+class BiometricSyncLogViewSet(viewsets.ModelViewSet):
+    queryset = BiometricSyncLog.objects.all().order_by('-timestamp')
+    serializer_class = BiometricSyncLogSerializer
+    authentication_classes = []
+    permission_classes = []
+
+class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
+    queryset = AttendanceCorrection.objects.all().order_by('-created_at')
+    serializer_class = AttendanceCorrectionSerializer
+    authentication_classes = []
+    permission_classes = []
+
+    def perform_update(self, serializer):
+        original_correction = self.get_object()
+        instance = serializer.save()
+        
+        # If the correction status changes to Approved, apply changes to original records
+        if original_correction.status != 'Approved' and instance.status == 'Approved':
+            if instance.attendance_type == 'Member':
+                MemberAttendance.objects.update_or_create(
+                    member_id=instance.entity_id,
+                    date=instance.date,
+                    defaults={
+                        'check_in': instance.check_in or '09:00:00',
+                        'check_out': instance.check_out,
+                        'status': 'Present'
+                    }
+                )
+            elif instance.attendance_type == 'Trainer':
+                working_hours = None
+                if instance.check_in and instance.check_out:
+                    h1, m1 = instance.check_in.hour, instance.check_in.minute
+                    h2, m2 = instance.check_out.hour, instance.check_out.minute
+                    working_hours = round((h2 * 60 + m2 - (h1 * 60 + m1)) / 60.0, 2)
+                TrainerAttendance.objects.update_or_create(
+                    trainer_id=instance.entity_id,
+                    date=instance.date,
+                    defaults={
+                        'check_in': instance.check_in,
+                        'check_out': instance.check_out,
+                        'working_hours': working_hours,
+                        'status': 'Present'
+                    }
+                )
+            elif instance.attendance_type == 'Staff':
+                working_hours = None
+                if instance.check_in and instance.check_out:
+                    h1, m1 = instance.check_in.hour, instance.check_in.minute
+                    h2, m2 = instance.check_out.hour, instance.check_out.minute
+                    working_hours = round((h2 * 60 + m2 - (h1 * 60 + m1)) / 60.0, 2)
+                StaffAttendance.objects.update_or_create(
+                    user_id=instance.entity_id,
+                    date=instance.date,
+                    defaults={
+                        'check_in': instance.check_in,
+                        'check_out': instance.check_out,
+                        'working_hours': working_hours,
+                        'status': 'Present'
+                    }
+                )
 
 
 

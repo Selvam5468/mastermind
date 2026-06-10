@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { 
   Plus, Search, Edit2, Eye, Trash2, X, Calendar, 
   DollarSign, IndianRupee, Activity, Medal, ShieldAlert, Award, 
-  FileText, CheckCircle, Clock, AlertCircle, RefreshCw, User, Scale, Flame
+  FileText, CheckCircle, Clock, AlertCircle, RefreshCw, User, Scale, Flame,
+  TrendingUp, Sparkles, Percent, Tag, UserX, Printer, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
@@ -59,6 +60,15 @@ interface Membership {
   custom_duration_months?: number;
   admission_fees?: string;
   discount_amount?: string;
+  assigned_trainer?: number;
+  assigned_trainer_name?: string;
+}
+
+interface Trainer {
+  id: number;
+  first_name: string;
+  last_name: string;
+  status: string;
 }
 
 interface Due {
@@ -71,6 +81,21 @@ interface Due {
   amount_due: string;
   amount_paid: string;
   status: string;
+  payment_method?: string;
+}
+
+interface Offer {
+  id: number;
+  offer_name: string;
+  discount_percentage: string;
+  status: string;
+}
+
+interface PromoCode {
+  id: number;
+  code: string;
+  discount_amount: string;
+  status: string;
 }
 
 export default function MembershipsPage() {
@@ -79,8 +104,8 @@ export default function MembershipsPage() {
   const [authorized, setAuthorized] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   
-  // Navigation tabs: 'packages' | 'renewals' | 'dues'
-  const [activeTab, setActiveTab] = useState<"packages" | "renewals" | "dues">("packages");
+  // Navigation tabs: 'packages' | 'renewals' | 'inactive'
+  const [activeTab, setActiveTab] = useState<"packages" | "renewals" | "inactive">("packages");
   
   // Data lists
   const [packages, setPackages] = useState<Package[]>([]);
@@ -91,11 +116,29 @@ export default function MembershipsPage() {
   // Search queries
   const [packageSearch, setPackageSearch] = useState("");
   const [renewalSearch, setRenewalSearch] = useState("");
-  const [dueSearch, setDueSearch] = useState("");
+  const [inactiveSearch, setInactiveSearch] = useState("");
+
+  // Pagination State Variables
+  const [currentPageActive, setCurrentPageActive] = useState(1);
+  const [currentPageRenewals, setCurrentPageRenewals] = useState(1);
+  const [currentPageInactive, setCurrentPageInactive] = useState(1);
+  const itemsPerPage = 6;
 
   // Filters for Active Members tab
   const [packageFilter, setPackageFilter] = useState("All");
   const [genderFilter, setGenderFilter] = useState("All");
+
+  // Reset pagination on tab switches
+  useEffect(() => {
+    setCurrentPageActive(1);
+    setCurrentPageRenewals(1);
+    setCurrentPageInactive(1);
+  }, [activeTab]);
+
+  // Reset page index on active members filters
+  useEffect(() => {
+    setCurrentPageActive(1);
+  }, [packageFilter, genderFilter]);
 
   // Toast Notification states
   const [toastShow, setToastShow] = useState(false);
@@ -155,6 +198,17 @@ export default function MembershipsPage() {
   const [renewPackageId, setRenewPackageId] = useState("");
   const [renewStartDate, setRenewStartDate] = useState("");
   const [renewAutoRenew, setRenewAutoRenew] = useState(false);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [promos, setPromos] = useState<PromoCode[]>([]);
+  const [renewAssignmentType, setRenewAssignmentType] = useState<"preset" | "custom">("preset");
+  const [renewSelectedOfferId, setRenewSelectedOfferId] = useState("");
+  const [renewCustomMonths, setRenewCustomMonths] = useState(1);
+  const [renewCustomPrice, setRenewCustomPrice] = useState("");
+  const [renewAdmissionFees, setRenewAdmissionFees] = useState("0.00");
+  const [renewSelectedPromoId, setRenewSelectedPromoId] = useState("");
+  const [renewPaymentMethod, setRenewPaymentMethod] = useState("Cash");
+  const [renewCollectedAmount, setRenewCollectedAmount] = useState("");
+  const [renewTrainerId, setRenewTrainerId] = useState("");
 
   // 1. Form Fields - Packages
   const [packageName, setPackageName] = useState("");
@@ -168,16 +222,155 @@ export default function MembershipsPage() {
   const [assignPackageId, setAssignPackageId] = useState("");
   const [assignStartDate, setAssignStartDate] = useState("");
   const [assignAutoRenew, setAssignAutoRenew] = useState(false);
+  const [assignTrainerId, setAssignTrainerId] = useState("");
+  const [assignCollectedAmount, setAssignCollectedAmount] = useState("");
+  const [assignPaymentMethod, setAssignPaymentMethod] = useState("Cash");
 
   // 3. Form Fields - Collections
   const [collectAmount, setCollectAmount] = useState("");
   const [collectPaymentMethod, setCollectPaymentMethod] = useState("Cash");
+
+  // Trainers & Logged-in user session context
+  const [trainers, setTrainers] = useState<Trainer[]>([]);
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
   // Toast notifier trigger helper
   const showToast = (msg: string, type: "success" | "warning" | "error" = "success") => {
     setToastMessage(msg);
     setToastType(type);
     setToastShow(true);
+  };
+
+  const handlePrintMembershipInvoice = (mship: Membership) => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    // Find the associated due details
+    const matchingDue = dues.find(d => d.membership === mship.id);
+    const basePrice = parseFloat(mship.price || "0.00");
+    const admissionFees = parseFloat(mship.admission_fees || "0.00");
+    const discountAmount = parseFloat(mship.discount_amount || "0.00");
+    const totalDue = matchingDue ? parseFloat(matchingDue.amount_due) : (basePrice + admissionFees - discountAmount);
+    const amountPaid = matchingDue ? parseFloat(matchingDue.amount_paid) : totalDue;
+    const outstanding = Math.max(0, totalDue - amountPaid);
+    const paymentMethod = matchingDue?.payment_method || "Cash";
+    
+    // Find trainer name
+    const trainerName = mship.assigned_trainer_name || "None";
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Membership Invoice - ${mship.member_code || 'MUFI'}</title>
+          <style>
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1f2937; padding: 40px; margin: 0; }
+            .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #ef4444; padding-bottom: 20px; margin-bottom: 30px; }
+            .logo-text { font-size: 28px; font-weight: 900; letter-spacing: 0.15em; color: #ef4444; margin: 0; }
+            .logo-sub { font-size: 10px; color: #6b7280; letter-spacing: 0.3em; text-transform: uppercase; margin-top: 4px; font-weight: bold; }
+            .invoice-title { font-size: 20px; font-weight: bold; color: #111827; text-align: right; }
+            .details { display: grid; grid-template-cols: 1fr 1fr; gap: 40px; margin-bottom: 40px; }
+            .details h3 { font-size: 12px; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+            .details p { font-size: 14px; font-weight: 600; margin: 0; line-height: 1.5; }
+            .table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+            .table th { background-color: #f3f4f6; text-align: left; padding: 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: bold; color: #374151; border-bottom: 1px solid #e5e7eb; }
+            .table td { padding: 16px 12px; font-size: 13px; border-bottom: 1px solid #e5e7eb; color: #4b5563; }
+            .totals { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+            .total-row { display: flex; justify-content: space-between; width: 300px; font-size: 14px; border-bottom: 1px dashed #e5e7eb; padding-bottom: 8px; }
+            .total-row.grand-total { border-bottom: none; font-size: 18px; font-weight: 800; color: #ef4444; padding-top: 8px; }
+            .footer { margin-top: 60px; border-top: 1px solid #e5e7eb; padding-top: 20px; text-align: center; font-size: 10px; color: #9ca3af; letter-spacing: 0.1em; text-transform: uppercase; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <div class="logo-text">MU-FI</div>
+              <div class="logo-sub">MUSCLE FITNESS STUDIO</div>
+            </div>
+            <div class="invoice-title">
+              MEMBERSHIP INVOICE / RECEIPT<br/>
+              <span style="font-size: 14px; color: #4b5563; font-weight: normal;">#MUFI-INV-${mship.id}</span>
+            </div>
+          </div>
+          
+          <div class="details">
+            <div>
+              <h3>Billed To (Member Details)</h3>
+              <p style="font-size: 16px; color: #111827; text-transform: uppercase;">${mship.member_name || "Athlete"}</p>
+              <p style="font-weight: normal; color: #6b7280; margin-top: 5px;">Member Code: ${mship.member_code || ""}</p>
+              <p style="font-weight: normal; color: #6b7280;">Contract Period: ${mship.start_date} to ${mship.end_date}</p>
+            </div>
+            <div style="text-align: right;">
+              <h3>Membership Metadata</h3>
+              <p>Status: <span style="color: #10b981; font-weight: bold; text-transform: uppercase;">${mship.status}</span></p>
+              <p style="font-weight: normal; color: #6b7280; margin-top: 5px;">Assigned Trainer: ${trainerName}</p>
+              <p style="font-weight: normal; color: #6b7280;">Payment Mode: ${paymentMethod}</p>
+            </div>
+          </div>
+          
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Membership Description</th>
+                <th style="text-align: right;">Duration</th>
+                <th style="text-align: right;">Rate Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>${mship.package_name || "Custom Gym Package"}</strong>
+                  <div style="font-size: 11px; color: #9ca3af; margin-top: 4px;">Assigned on start date: ${mship.start_date}</div>
+                </td>
+                <td style="text-align: right;">
+                  ${mship.custom_duration_months ? mship.custom_duration_months + ' Month(s)' : "Standard"}
+                </td>
+                <td style="text-align: right; font-weight: 600;">₹${basePrice.toFixed(2)}</td>
+              </tr>
+              ${admissionFees > 0 ? `
+              <tr>
+                <td>Admission Entrance Fee</td>
+                <td style="text-align: right;">—</td>
+                <td style="text-align: right; font-weight: 600;">+₹${admissionFees.toFixed(2)}</td>
+              </tr>
+              ` : ''}
+              ${discountAmount > 0 ? `
+              <tr>
+                <td>Applied Campaigns / Coupon Discount</td>
+                <td style="text-align: right;">—</td>
+                <td style="text-align: right; font-weight: 600; color: #ef4444;">-₹${discountAmount.toFixed(2)}</td>
+              </tr>
+              ` : ''}
+            </tbody>
+          </table>
+          
+          <div class="totals">
+            <div class="total-row">
+              <span>Total Dues:</span>
+              <span>₹${totalDue.toFixed(2)}</span>
+            </div>
+            <div class="total-row">
+              <span>Paid Amount:</span>
+              <span style="color: #10b981; font-weight: bold;">₹${amountPaid.toFixed(2)}</span>
+            </div>
+            <div class="total-row grand-total">
+              <span>Net Outstanding:</span>
+              <span>₹${outstanding.toFixed(2)}</span>
+            </div>
+          </div>
+          
+          <div class="footer">
+            Thank you for training with MU-FI Muscle Fitness Studio // All rights secured elite inc.
+          </div>
+          <script>
+            window.onload = function() {
+              window.print();
+              window.close();
+            }
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   // Fetch full data rosters from backend SQLite tables
@@ -205,6 +398,24 @@ export default function MembershipsPage() {
       const mRes = await fetch("http://127.0.0.1:8000/api/members/");
       if (mRes.ok) {
         setMembers(await mRes.json());
+      }
+
+      // 5. Fetch Offers
+      const offRes = await fetch("http://127.0.0.1:8000/api/offers/");
+      if (offRes.ok) {
+        setOffers(await offRes.json());
+      }
+
+      // 6. Fetch Promos
+      const prRes = await fetch("http://127.0.0.1:8000/api/promocodes/");
+      if (prRes.ok) {
+        setPromos(await prRes.json());
+      }
+
+      // 7. Fetch Trainers
+      const trRes = await fetch("http://127.0.0.1:8000/api/trainers/");
+      if (trRes.ok) {
+        setTrainers(await trRes.json());
       }
 
     } catch (err) {
@@ -238,6 +449,25 @@ export default function MembershipsPage() {
         { id: 2, membership: 2, member_name: "Bruce Wayne", member_code: "MUFI-MEM-0002", package_name: "Annual Muscle Legend Pack", due_date: "2026-01-10", amount_due: "1200.00", amount_paid: "1200.00", status: "Paid" },
         { id: 3, membership: 3, member_name: "Diana Prince", member_code: "MUFI-MEM-0003", package_name: "Platinum Cardio Core", due_date: "2026-05-02", amount_due: "120.00", amount_paid: "0.00", status: "Overdue" }
       ]);
+
+      // Mock offers
+      setOffers([
+        { id: 1, offer_name: "Summer Shred Kickoff", discount_percentage: "15.00", status: "Active" }
+      ]);
+
+      // Mock promos
+      setPromos([
+        { id: 1, code: "WELCOME10", discount_amount: "10.00", status: "Active" },
+        { id: 2, code: "MUFIFORTY", discount_amount: "40.00", status: "Active" }
+      ]);
+
+      // Mock trainers
+      setTrainers([
+        { id: 1, first_name: "Chris", last_name: "Bumstead", status: "Active" },
+        { id: 2, first_name: "Arnold", last_name: "Schwarzenegger", status: "Active" },
+        { id: 3, first_name: "Individual", last_name: "Trainer", status: "Active" },
+        { id: 4, first_name: "ALL", last_name: "TRAINER", status: "Active" }
+      ]);
     } finally {
       setLoading(false);
     }
@@ -254,6 +484,7 @@ export default function MembershipsPage() {
 
     try {
       const userObj = storedUser ? JSON.parse(storedUser) : null;
+      setCurrentUser(userObj);
       if (userObj?.username === "admin" || userObj?.role === "Master Admin") {
         setAuthorized(true);
         fetchData();
@@ -305,6 +536,9 @@ export default function MembershipsPage() {
     setAssignPackageId(packages.length > 0 ? packages[0].id.toString() : "");
     setAssignStartDate(new Date().toISOString().split('T')[0]);
     setAssignAutoRenew(false);
+    setAssignTrainerId("");
+    setAssignCollectedAmount("");
+    setAssignPaymentMethod("Cash");
     setPanelMode("assign_mbr");
   };
 
@@ -375,12 +609,26 @@ export default function MembershipsPage() {
 
   const handleSubmitAssign = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const selectedPkg = packages.find(p => p.id.toString() === assignPackageId);
+    const outstandingDue = selectedPkg ? parseFloat(selectedPkg.price) : 0;
+    const collectedAmtVal = assignCollectedAmount === "" ? outstandingDue : parseFloat(assignCollectedAmount);
+
+    if (collectedAmtVal > outstandingDue) {
+      showToast("Collected amount cannot exceed package price of ₹" + outstandingDue.toFixed(2), "error");
+      return;
+    }
+
     const payload = {
       member: parseInt(assignMemberId),
       package: parseInt(assignPackageId),
       start_date: assignStartDate,
       auto_renew: assignAutoRenew,
-      status: "Active"
+      status: "Active",
+      collected_amount: collectedAmtVal,
+      payment_method: assignPaymentMethod,
+      assigned_trainer: assignTrainerId ? parseInt(assignTrainerId) : null,
+      payment_handler: currentUser ? currentUser.name : "Admin"
     };
 
     try {
@@ -391,9 +639,11 @@ export default function MembershipsPage() {
       });
 
       if (res.ok) {
+        const createdMship = await res.json();
         showToast("Athletic package assigned successfully! Dues record generated.", "success");
         fetchData();
         setPanelMode(null);
+        handlePrintMembershipInvoice(createdMship);
       } else {
         const errs = await res.json();
         showToast(JSON.stringify(errs) || "Failed to assign membership.", "error");
@@ -403,6 +653,7 @@ export default function MembershipsPage() {
       // Offline fallback
       const mObj = members.find(m => m.id.toString() === assignMemberId);
       const pObj = packages.find(p => p.id.toString() === assignPackageId);
+      const trainerObj = trainers.find(t => t.id.toString() === assignTrainerId);
       
       const duration = pObj ? pObj.duration_months : 1;
       const start = new Date(assignStartDate);
@@ -419,7 +670,9 @@ export default function MembershipsPage() {
         start_date: assignStartDate,
         end_date: end.toISOString().split('T')[0],
         auto_renew: assignAutoRenew,
-        status: "Active"
+        status: "Active",
+        assigned_trainer: assignTrainerId ? parseInt(assignTrainerId) : undefined,
+        assigned_trainer_name: trainerObj ? `${trainerObj.first_name} ${trainerObj.last_name}` : "None"
       };
 
       setMemberships([dummyMbr, ...memberships]);
@@ -432,14 +685,15 @@ export default function MembershipsPage() {
         member_code: dummyMbr.member_code,
         package_name: dummyMbr.package_name,
         due_date: assignStartDate,
-        amount_due: dummyMbr.price || "0.00",
-        amount_paid: "0.00",
-        status: "Pending"
+        amount_due: outstandingDue.toFixed(2),
+        amount_paid: collectedAmtVal.toFixed(2),
+        status: collectedAmtVal >= outstandingDue ? "Paid" : "Pending"
       };
       setDues([dummyDue, ...dues]);
 
       showToast("Offline: Assignment committed in local session.", "success");
       setPanelMode(null);
+      handlePrintMembershipInvoice(dummyMbr);
     }
   };
 
@@ -447,7 +701,15 @@ export default function MembershipsPage() {
     e.preventDefault();
     if (!selectedDue) return;
 
-    const newAmountPaid = (parseFloat(selectedDue.amount_paid) + parseFloat(collectAmount)).toFixed(2);
+    const outstanding = parseFloat(selectedDue.amount_due) - parseFloat(selectedDue.amount_paid);
+    const collectAmtVal = parseFloat(collectAmount);
+
+    if (collectAmtVal > outstanding) {
+      showToast("Collected amount cannot exceed outstanding due of ₹" + outstanding.toFixed(2), "error");
+      return;
+    }
+
+    const newAmountPaid = (parseFloat(selectedDue.amount_paid) + collectAmtVal).toFixed(2);
     const fullyPaid = parseFloat(newAmountPaid) >= parseFloat(selectedDue.amount_due);
     const newStatus = fullyPaid ? "Paid" : selectedDue.status;
 
@@ -517,21 +779,104 @@ export default function MembershipsPage() {
     }
   };
 
+  const getLiveRenewalCalculationValues = () => {
+    let subtotal = 0;
+    if (renewAssignmentType === "preset") {
+      const pkg = packages.find(p => p.id.toString() === renewPackageId);
+      subtotal = pkg ? parseFloat(pkg.price) : 0;
+    } else {
+      subtotal = parseFloat(renewCustomPrice || "0") || 0;
+    }
+
+    const fees = parseFloat(renewAdmissionFees || "0") || 0;
+
+    let offerDisc = 0;
+    if (renewAssignmentType === "preset" && renewSelectedOfferId) {
+      const off = offers.find(o => o.id.toString() === renewSelectedOfferId);
+      if (off) {
+        offerDisc = (subtotal * parseFloat(off.discount_percentage)) / 100;
+      }
+    }
+
+    let promoDisc = 0;
+    if (renewSelectedPromoId) {
+      const pr = promos.find(p => p.id.toString() === renewSelectedPromoId);
+      if (pr) {
+        promoDisc = parseFloat(pr.discount_amount);
+      }
+    }
+
+    const totalDiscount = offerDisc + promoDisc;
+    const netTotal = Math.max(0, subtotal + fees - totalDiscount);
+
+    return { subtotal, fees, totalDiscount, netTotal };
+  };
+
+  const renewCalcs = getLiveRenewalCalculationValues();
+
   const handleOpenRenew = (membership: Membership) => {
     setSelectedMembershipForRenewal(membership);
-    setRenewPackageId(membership.package?.toString() || "");
+    const activePackages = packages.filter(p => p.status === "Active");
+    setRenewPackageId(membership.package?.toString() || (activePackages.length > 0 ? activePackages[0].id.toString() : ""));
     const nextDay = new Date(membership.end_date);
     nextDay.setDate(nextDay.getDate() + 1);
     const today = new Date();
     const startStr = nextDay > today ? nextDay.toISOString().split('T')[0] : today.toISOString().split('T')[0];
     setRenewStartDate(startStr);
     setRenewAutoRenew(membership.auto_renew);
+    setRenewAssignmentType("preset");
+    setRenewSelectedOfferId("");
+    setRenewCustomMonths(1);
+    setRenewCustomPrice("");
+    setRenewAdmissionFees("0.00");
+    setRenewSelectedPromoId("");
+    setRenewPaymentMethod("Cash");
+    setRenewCollectedAmount("");
+    setRenewTrainerId(membership.assigned_trainer?.toString() || "");
     setPanelMode("renew_mbr");
   };
 
   const handleSubmitRenewal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMembershipForRenewal) return;
+
+    // Fetch Base Price
+    let basePrice = 0;
+    let customMbrDuration = null;
+    let customMbrPrice = null;
+
+    if (renewAssignmentType === "preset") {
+      const pkg = packages.find(p => p.id.toString() === renewPackageId);
+      basePrice = pkg ? parseFloat(pkg.price) : 0;
+    } else {
+      basePrice = parseFloat(renewCustomPrice || "0");
+      customMbrDuration = renewCustomMonths;
+      customMbrPrice = basePrice.toFixed(2);
+    }
+
+    // Dynamic calculations of offsets
+    let discAmount = 0;
+    if (renewAssignmentType === "preset" && renewSelectedOfferId) {
+      const off = offers.find(o => o.id.toString() === renewSelectedOfferId);
+      if (off) {
+        discAmount += (basePrice * parseFloat(off.discount_percentage)) / 100;
+      }
+    }
+
+    if (renewSelectedPromoId) {
+      const pr = promos.find(p => p.id.toString() === renewSelectedPromoId);
+      if (pr) {
+        discAmount += parseFloat(pr.discount_amount);
+      }
+    }
+
+    const netTotalVal = Math.max(0, basePrice + (parseFloat(renewAdmissionFees || "0") || 0) - discAmount);
+    const collectedAmtVal = renewCollectedAmount === "" ? netTotalVal : parseFloat(renewCollectedAmount);
+
+    if (collectedAmtVal > netTotalVal) {
+      showToast("Collected amount cannot exceed total outstanding due of ₹" + netTotalVal.toFixed(2), "error");
+      return;
+    }
 
     try {
       const expirePayload = {
@@ -554,10 +899,18 @@ export default function MembershipsPage() {
 
     const payload = {
       member: selectedMembershipForRenewal.member,
-      package: parseInt(renewPackageId),
+      package: renewAssignmentType === "preset" ? parseInt(renewPackageId) : null,
+      custom_price: customMbrPrice,
+      custom_duration_months: customMbrDuration,
+      admission_fees: parseFloat(renewAdmissionFees).toFixed(2),
+      discount_amount: discAmount.toFixed(2),
       start_date: renewStartDate,
-      auto_renew: renewAutoRenew,
-      status: "Active"
+      auto_renew: false,
+      status: "Active",
+      collected_amount: collectedAmtVal,
+      payment_method: renewPaymentMethod,
+      assigned_trainer: renewTrainerId ? parseInt(renewTrainerId) : null,
+      payment_handler: currentUser ? currentUser.name : "Admin"
     };
 
     try {
@@ -568,9 +921,11 @@ export default function MembershipsPage() {
       });
 
       if (res.ok) {
+        const createdMship = await res.json();
         showToast("Membership renewed successfully! Demand logged in Financial Dues.", "success");
         fetchData();
         setPanelMode(null);
+        handlePrintMembershipInvoice(createdMship);
       } else {
         const errs = await res.json();
         showToast(JSON.stringify(errs) || "Failed to renew membership.", "error");
@@ -584,8 +939,11 @@ export default function MembershipsPage() {
       
       const mObj = members.find(mbr => mbr.id === selectedMembershipForRenewal.member);
       const pObj = packages.find(p => p.id.toString() === renewPackageId);
+      const trainerObj = trainers.find(t => t.id.toString() === renewTrainerId);
       
-      const duration = pObj ? pObj.duration_months : 1;
+      const duration = renewAssignmentType === "preset"
+        ? (pObj ? pObj.duration_months : 1)
+        : renewCustomMonths;
       const start = new Date(renewStartDate);
       const end = new Date(start.setMonth(start.getMonth() + duration));
 
@@ -594,13 +952,19 @@ export default function MembershipsPage() {
         member: selectedMembershipForRenewal.member,
         member_name: mObj ? `${mObj.first_name} ${mObj.last_name}` : "Athlete",
         member_code: mObj ? mObj.member_code : "MUFI-MEM-XXXX",
-        package: parseInt(renewPackageId),
-        package_name: pObj ? pObj.package_name : "Gym Package",
-        price: pObj ? pObj.price : "0.00",
+        package: renewAssignmentType === "preset" ? parseInt(renewPackageId) : 0,
+        package_name: renewAssignmentType === "preset" ? (pObj ? pObj.package_name : "Gym Package") : "Custom Package",
+        price: basePrice.toFixed(2),
         start_date: renewStartDate,
         end_date: end.toISOString().split('T')[0],
-        auto_renew: renewAutoRenew,
-        status: "Active"
+        auto_renew: false,
+        status: "Active",
+        custom_price: customMbrPrice || undefined,
+        custom_duration_months: customMbrDuration || undefined,
+        admission_fees: parseFloat(renewAdmissionFees).toFixed(2),
+        discount_amount: discAmount.toFixed(2),
+        assigned_trainer: renewTrainerId ? parseInt(renewTrainerId) : undefined,
+        assigned_trainer_name: trainerObj ? `${trainerObj.first_name} ${trainerObj.last_name}` : "None"
       };
 
       setMemberships([dummyMbr, ...updatedMemberships]);
@@ -612,14 +976,15 @@ export default function MembershipsPage() {
         member_code: dummyMbr.member_code,
         package_name: dummyMbr.package_name,
         due_date: renewStartDate,
-        amount_due: dummyMbr.price || "0.00",
-        amount_paid: "0.00",
-        status: "Pending"
+        amount_due: netTotalVal.toFixed(2),
+        amount_paid: collectedAmtVal.toFixed(2),
+        status: collectedAmtVal >= netTotalVal ? "Paid" : "Pending"
       };
       setDues([dummyDue, ...dues]);
 
       showToast("Offline: Membership renewed locally in session.", "success");
       setPanelMode(null);
+      handlePrintMembershipInvoice(dummyMbr);
     }
   };
 
@@ -767,11 +1132,6 @@ export default function MembershipsPage() {
     // Only show active memberships
     if (m.status !== "Active") return false;
 
-    // Filter out if there are pending/outstanding dues (partially paid)
-    const mDues = dues.filter(d => d.membership === m.id);
-    const hasPendingDues = mDues.some(d => d.status !== "Paid" && (parseFloat(d.amount_due) - parseFloat(d.amount_paid) > 0.01));
-    if (hasPendingDues) return false;
-
     // 1. Search Query filter
     const query = packageSearch.toLowerCase();
     const name = m.member_name?.toLowerCase() || "";
@@ -800,7 +1160,18 @@ export default function MembershipsPage() {
   const filteredRenewals = memberships.filter(m => {
     if (m.status === "Cancelled") return false;
 
-    // Check if expiry date is within 15 days of today
+    // Check if the member has another active membership
+    const hasActiveMembership = memberships.some(other => other.member === m.member && other.status === "Active" && other.id !== m.id);
+    if (hasActiveMembership) return false;
+
+    // We only want to inspect the most recently updated/latest membership of the member to avoid duplicate rows
+    const memberMemberships = memberships.filter(other => other.member === m.member && other.status !== "Cancelled");
+    const latestMembership = memberMemberships.reduce((prev, current) => {
+      return (new Date(prev.end_date) > new Date(current.end_date)) ? prev : current;
+    }, m);
+    if (latestMembership.id !== m.id) return false;
+
+    // Calculate diffDays
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const expiry = new Date(m.end_date);
@@ -809,8 +1180,8 @@ export default function MembershipsPage() {
     const diffTime = expiry.getTime() - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-    // Near expiry (<= 15 days left)
-    const matchesExpiry = diffDays <= 15;
+    // Expiry within 15 days in future or expired within last 15 days
+    const matchesExpiry = diffDays >= -15 && diffDays <= 15;
     if (!matchesExpiry) return false;
 
     const query = renewalSearch.toLowerCase();
@@ -820,24 +1191,61 @@ export default function MembershipsPage() {
     return name.includes(query) || pName.includes(query) || mCode.includes(query);
   });
 
-  const filteredDues = dues.filter(d => {
-    // Only show pending payments
-    const outstanding = parseFloat(d.amount_due) - parseFloat(d.amount_paid);
-    if (outstanding <= 0 || d.status === "Paid") return false;
+  const filteredInactiveMembers = memberships.filter(m => {
+    if (m.status === "Cancelled") return false;
 
-    const query = dueSearch.toLowerCase();
-    const name = d.member_name?.toLowerCase() || "";
-    const pName = d.package_name?.toLowerCase() || "";
-    const mCode = d.member_code?.toLowerCase() || "";
+    // Check if the member has another active membership
+    const hasActiveMembership = memberships.some(other => other.member === m.member && other.status === "Active" && other.id !== m.id);
+    if (hasActiveMembership) return false;
+
+    // We only want to inspect the most recently updated/latest membership of the member
+    const memberMemberships = memberships.filter(other => other.member === m.member && other.status !== "Cancelled");
+    const latestMembership = memberMemberships.reduce((prev, current) => {
+      return (new Date(prev.end_date) > new Date(current.end_date)) ? prev : current;
+    }, m);
+    if (latestMembership.id !== m.id) return false;
+
+    // Calculate diffDays
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const expiry = new Date(m.end_date);
+    expiry.setHours(0, 0, 0, 0);
+
+    const diffTime = expiry.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    // Expired for more than 15 days
+    const isInactive = diffDays < -15;
+    if (!isInactive) return false;
+
+    const query = inactiveSearch.toLowerCase();
+    const name = m.member_name?.toLowerCase() || "";
+    const pName = m.package_name?.toLowerCase() || "";
+    const mCode = m.member_code?.toLowerCase() || "";
     return name.includes(query) || pName.includes(query) || mCode.includes(query);
   });
 
-  // Calculate Reports Summary metrics from active Dues roster
-  const pendingDuesTotal = dues
-    .filter(d => d.status !== "Paid")
-    .reduce((acc, d) => acc + (parseFloat(d.amount_due) - parseFloat(d.amount_paid)), 0);
+  const inactiveCount = filteredInactiveMembers.length;
+  const coldAccountsCount = memberships.filter(m => {
+    if (m.status === "Cancelled") return false;
+    const hasActive = memberships.some(other => other.member === m.member && other.status === "Active");
+    if (hasActive) return false;
+    
+    const memberMemberships = memberships.filter(other => other.member === m.member && other.status !== "Cancelled");
+    const latestMembership = memberMemberships.reduce((prev, current) => {
+      return (new Date(prev.end_date) > new Date(current.end_date)) ? prev : current;
+    }, m);
+    if (latestMembership.id !== m.id) return false;
 
-  const overdueCount = dues.filter(d => d.status === "Overdue").length;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const expiry = new Date(m.end_date);
+    expiry.setHours(0, 0, 0, 0);
+
+    const diffTime = expiry.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays < -30;
+  }).length;
 
   if (loading) {
     return <GymLoader message="SYNCING MEMBERSHIPS CONFIG" />;
@@ -893,19 +1301,19 @@ export default function MembershipsPage() {
             }`}
           >
             <Calendar className="w-4.5 h-4.5" />
-            <span>RENEWAL LEDGER</span>
+            <span>RENEWAL</span>
           </button>
 
           <button 
-            onClick={() => setActiveTab("dues")}
+            onClick={() => setActiveTab("inactive")}
             className={`px-6 py-3.5 border-b-[2px] text-xs font-bold tracking-widest uppercase flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === "dues" 
+              activeTab === "inactive" 
                 ? "border-amber-500 text-amber-500 bg-amber-500/5" 
                 : "border-transparent text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <IndianRupee className="w-4.5 h-4.5" />
-            <span>FINANCIAL DUES</span>
+            <UserX className="w-4.5 h-4.5" />
+            <span>INACTIVE MEMBERS</span>
           </button>
         </div>
 
@@ -918,7 +1326,7 @@ export default function MembershipsPage() {
                 <input
                   type="text"
                   value={packageSearch}
-                  onChange={(e) => setPackageSearch(e.target.value)}
+                  onChange={(e) => { setPackageSearch(e.target.value); setCurrentPageActive(1); }}
                   placeholder="Search memberships..."
                   className="w-full bg-zinc-950/80 border border-zinc-900 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/20 rounded-lg py-3 pl-11 pr-4 text-xs text-zinc-200 placeholder-zinc-600 outline-none"
                 />
@@ -956,86 +1364,152 @@ export default function MembershipsPage() {
             </div>
 
             <div className="w-full overflow-x-auto rounded-xl border border-zinc-900/60 bg-black/30 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-              <table className="w-full border-collapse text-left min-w-[900px] text-xs">
+              <table className="w-full border-collapse text-left min-w-[1150px] text-xs">
                 <thead>
                   <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-500 uppercase tracking-widest text-[9px] font-bold select-none">
+                    <th className="py-4 px-6 w-[80px] text-center">PHOTO</th>
                     <th className="py-4 px-6">ATHLETE</th>
+                    <th className="py-4 px-6">PHONE</th>
                     <th className="py-4 px-6">PACKAGE ATTACHED</th>
                     <th className="py-4 px-6 font-mono">RATE PRICE</th>
                     <th className="py-4 px-6">START DATE</th>
                     <th className="py-4 px-6">EXPIRY DATE</th>
                     <th className="py-4 px-6">STATUS</th>
-                    <th className="py-4 px-6">PHOTO</th>
                     <th className="py-4 px-6 text-right pr-8">ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
-                  {filteredActiveMemberships.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
-                        No active gym membership contracts registered matching the filters.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredActiveMemberships.map(m => (
-                      <tr key={m.id} className="hover:bg-zinc-900/20 hover:text-white transition-all">
-                        <td className="py-4.5 px-6">
-                          <span className="font-bold block text-zinc-200 uppercase">{m.member_name}</span>
-                          <span className="font-mono text-[9px] text-red-500 font-bold block mt-0.5">{m.member_code}</span>
-                        </td>
-                        <td className="py-4.5 px-6 font-semibold uppercase text-zinc-300">{m.package_name}</td>
-                        <td className="py-4.5 px-6 font-mono text-zinc-400">
-                          {m.price ? `₹${parseFloat(m.price).toFixed(2)}` : "CUSTOM RATE"}
-                        </td>
-                        <td className="py-4.5 px-6 font-mono text-zinc-400">{m.start_date}</td>
-                        <td className="py-4.5 px-6 font-mono text-zinc-400">{m.end_date}</td>
-                        <td className="py-4.5 px-6">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
-                            m.status === "Active" 
-                              ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400" 
-                              : m.status === "Expired" 
-                              ? "bg-red-950/40 border border-red-800/30 text-red-500" 
-                              : "bg-zinc-900 border border-zinc-800 text-zinc-500"
-                          }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" ? "bg-emerald-400 animate-ping" : m.status === "Expired" ? "bg-red-500" : "bg-zinc-600"}`} />
-                            {m.status}
-                          </span>
-                        </td>
-                        <td className="py-4.5 px-6">
-                          {(() => {
-                            const mDetails = members.find(mbr => mbr.id === m.member);
-                            return mDetails?.profile_picture ? (
-                              <img src={mDetails.profile_picture} alt="Profile" className="w-8 h-8 rounded-full object-cover border border-zinc-800 shadow" />
-                            ) : (
-                              <div className="w-8 h-8 rounded-full bg-amber-500 flex items-center justify-center text-[10px] font-black text-black shadow">
-                                {m.member_name ? m.member_name[0].toUpperCase() : "A"}
-                              </div>
-                            );
-                          })()}
-                        </td>
-                        <td className="py-4.5 px-6 text-right pr-6 space-x-2">
-                          <button 
-                            onClick={() => handleOpenViewMembership(m)}
-                            className="px-2.5 py-1.5 border border-zinc-900 hover:border-zinc-750 bg-zinc-950 text-zinc-400 hover:text-white rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
-                            title="VIEW MEMBER DOSSIER & HISTORY"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>VIEW</span>
-                          </button>
-                          <button 
-                            onClick={() => handleOpenEditMembership(m)}
-                            className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
-                            title="EDIT MEMBERSHIP PARAMETERS"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                            <span>EDIT</span>
-                          </button>
+                  {(() => {
+                    const totalActivePages = Math.ceil(filteredActiveMemberships.length / itemsPerPage) || 1;
+                    const paginated = filteredActiveMemberships.slice(
+                      (currentPageActive - 1) * itemsPerPage,
+                      currentPageActive * itemsPerPage
+                    );
+                    
+                    return paginated.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
+                          No active gym membership contracts registered matching the filters.
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ) : (
+                      paginated.map(m => {
+                        const mDetails = members.find(mbr => mbr.id === m.member);
+                        return (
+                          <tr key={m.id} className="hover:bg-zinc-900/20 hover:text-white transition-all">
+                            <td className="py-4.5 px-6">
+                              <div className="flex justify-center">
+                                <div className="relative w-12 h-12 shrink-0 group z-10 hover:z-20">
+                                  <div className="w-12 h-12 rounded-full overflow-hidden border border-zinc-800 bg-zinc-900 flex items-center justify-center shadow-sm transition-all duration-300 group-hover:scale-[2.5] group-hover:z-30 group-hover:shadow-xl group-hover:border-amber-500 origin-center absolute top-0 left-0">
+                                    {mDetails?.profile_picture ? (
+                                      <img src={mDetails.profile_picture} alt="Profile" className="w-full h-full object-cover" />
+                                    ) : (
+                                      <div className="w-full h-full bg-amber-500 flex items-center justify-center text-xs font-black text-black uppercase">
+                                        {m.member_name ? m.member_name[0].toUpperCase() : "A"}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4.5 px-6">
+                              <span className="font-bold block text-zinc-200 uppercase">{m.member_name}</span>
+                              <span className="font-mono text-[9px] text-red-500 font-bold block mt-0.5">{m.member_code}</span>
+                            </td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">
+                              {mDetails?.mobile_number || "—"}
+                            </td>
+                            <td className="py-4.5 px-6 font-semibold uppercase text-zinc-300">{m.package_name}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">
+                              {m.price ? `₹${parseFloat(m.price).toFixed(2)}` : "CUSTOM RATE"}
+                            </td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">{m.start_date}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">{m.end_date}</td>
+                            <td className="py-4.5 px-6">
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
+                                m.status === "Active" 
+                                  ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400" 
+                                  : m.status === "Expired" 
+                                  ? "bg-red-950/40 border border-red-800/30 text-red-500" 
+                                  : "bg-zinc-900 border border-zinc-800 text-zinc-500"
+                              }`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" ? "bg-emerald-400 animate-ping" : m.status === "Expired" ? "bg-red-500" : "bg-zinc-600"}`} />
+                                {m.status}
+                              </span>
+                            </td>
+                            <td className="py-4.5 px-6 text-right pr-6 space-x-2">
+                              <button 
+                                onClick={() => handlePrintMembershipInvoice(m)}
+                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
+                                title="PRINT INVOICE"
+                              >
+                                <Printer className="w-3 h-3" />
+                                <span>PRINT</span>
+                              </button>
+                              <button 
+                                onClick={() => handleOpenViewMembership(m)}
+                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-zinc-750 bg-zinc-950 text-zinc-400 hover:text-white rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
+                                title="VIEW MEMBER DOSSIER & HISTORY"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>VIEW</span>
+                              </button>
+                              <button 
+                                onClick={() => handleOpenEditMembership(m)}
+                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
+                                title="EDIT MEMBERSHIP PARAMETERS"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                                <span>EDIT</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    );
+                  })()}
                 </tbody>
               </table>
+
+              {/* Pagination Controls */}
+              {(() => {
+                const totalActivePages = Math.ceil(filteredActiveMemberships.length / itemsPerPage) || 1;
+                return filteredActiveMemberships.length > 0 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-950/80 border-t border-zinc-900 p-4.5 text-zinc-400">
+                    <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-500">
+                      SHOWING {(currentPageActive - 1) * itemsPerPage + 1} TO {Math.min(currentPageActive * itemsPerPage, filteredActiveMemberships.length)} OF {filteredActiveMemberships.length} ACTIVE CONTRACTS LISTED
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        disabled={currentPageActive === 1}
+                        onClick={() => setCurrentPageActive(prev => Math.max(1, prev - 1))}
+                        className="p-2 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4 text-zinc-300" />
+                      </button>
+                      {Array.from({ length: totalActivePages }, (_, i) => i + 1).map(page => (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPageActive(page)}
+                          className={`w-9 h-9 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${currentPageActive === page
+                            ? "bg-amber-500 border-none text-black shadow-md shadow-amber-500/20"
+                            : "border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 text-zinc-400"
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        disabled={currentPageActive === totalActivePages}
+                        onClick={() => setCurrentPageActive(prev => Math.min(totalActivePages, prev + 1))}
+                        className="p-2 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4 text-zinc-300" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1048,19 +1522,21 @@ export default function MembershipsPage() {
               <input
                 type="text"
                 value={renewalSearch}
-                onChange={(e) => setRenewalSearch(e.target.value)}
+                onChange={(e) => { setRenewalSearch(e.target.value); setCurrentPageRenewals(1); }}
                 placeholder="Search by athlete name, code, or package..."
                 className="w-full bg-zinc-950/80 border border-zinc-900 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/20 rounded-lg py-3 pl-11 pr-4 text-xs text-zinc-200 placeholder-zinc-600 outline-none"
               />
             </div>
 
             <div className="w-full overflow-x-auto rounded-xl border border-zinc-900/60 bg-black/30 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-              <table className="w-full border-collapse text-left min-w-[900px] text-xs">
+              <table className="w-full border-collapse text-left min-w-[1150px] text-xs">
                 <thead>
                   <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-500 uppercase tracking-widest text-[9px] font-bold select-none">
+                    <th className="py-4 px-6 w-[80px] text-center">PHOTO</th>
                     <th className="py-4 px-6">ATHLETE</th>
+                    <th className="py-4 px-6">PHONE</th>
                     <th className="py-4 px-6">PACKAGE ATTACHED</th>
-                    <th className="py-4 px-6">PRICE</th>
+                    <th className="py-4 px-6 font-mono">PRICE</th>
                     <th className="py-4 px-6">START DATE</th>
                     <th className="py-4 px-6">EXPIRY DATE</th>
                     <th className="py-4 px-6">STATUS</th>
@@ -1068,60 +1544,129 @@ export default function MembershipsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
-                  {filteredRenewals.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
-                        No registered membership assignments found matching the search.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredRenewals.map(m => (
-                      <tr key={m.id} className="hover:bg-zinc-900/20 hover:text-white transition-all">
-                        <td className="py-4.5 px-6">
-                          <span className="font-bold block text-zinc-200 uppercase">{m.member_name}</span>
-                          <span className="font-mono text-[9px] text-red-500 font-bold block mt-0.5">{m.member_code}</span>
-                        </td>
-                        <td className="py-4.5 px-6 font-semibold uppercase text-zinc-300">{m.package_name}</td>
-                        <td className="py-4.5 px-6 font-mono text-zinc-400">₹{parseFloat(m.price || "0.00").toFixed(2)}</td>
-                        <td className="py-4.5 px-6 font-mono text-zinc-400">{m.start_date}</td>
-                        <td className="py-4.5 px-6 font-mono text-zinc-400">{m.end_date}</td>
-                        <td className="py-4.5 px-6">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
-                            m.status === "Active" 
-                              ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400" 
-                              : m.status === "Expired" 
-                              ? "bg-red-950/40 border border-red-800/30 text-red-500" 
-                              : "bg-zinc-900 border border-zinc-800 text-zinc-500"
-                          }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" ? "bg-emerald-400 animate-ping" : m.status === "Expired" ? "bg-red-500" : "bg-zinc-600"}`} />
-                            {m.status}
-                          </span>
-                        </td>
-                        <td className="py-4.5 px-6 text-right pr-6 space-x-2">
-                          <button 
-                            onClick={() => handleSendReminder(m.member_name || "Athlete")}
-                            className="px-2.5 py-1.5 border border-zinc-900 hover:border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-white rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer"
-                          >
-                            REMIND
-                          </button>
-                          <button 
-                            onClick={() => handleOpenRenew(m)}
-                            className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer"
-                          >
-                            RENEW
-                          </button>
+                  {(() => {
+                    const totalRenewalPages = Math.ceil(filteredRenewals.length / itemsPerPage) || 1;
+                    const paginated = filteredRenewals.slice(
+                      (currentPageRenewals - 1) * itemsPerPage,
+                      currentPageRenewals * itemsPerPage
+                    );
+                    
+                    return paginated.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
+                          No registered membership assignments found matching the search.
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ) : (
+                      paginated.map(m => {
+                        const mDetails = members.find(mbr => mbr.id === m.member);
+                        return (
+                          <tr key={m.id} className="hover:bg-zinc-900/20 hover:text-white transition-all">
+                            <td className="py-4.5 px-6">
+                              <div className="flex justify-center">
+                                <div className="relative w-12 h-12 shrink-0 group z-10 hover:z-20">
+                                  <div className="w-12 h-12 rounded-full overflow-hidden border border-zinc-800 bg-zinc-900 flex items-center justify-center shadow-sm transition-all duration-300 group-hover:scale-[2.5] group-hover:z-30 group-hover:shadow-xl group-hover:border-amber-500 origin-center absolute top-0 left-0">
+                                    {mDetails?.profile_picture ? (
+                                      <img src={mDetails.profile_picture} alt="Profile" className="w-full h-full object-cover" />
+                                    ) : (
+                                      <div className="w-full h-full bg-amber-500 flex items-center justify-center text-xs font-black text-black uppercase">
+                                        {m.member_name ? m.member_name[0].toUpperCase() : "A"}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4.5 px-6">
+                              <span className="font-bold block text-zinc-200 uppercase">{m.member_name}</span>
+                              <span className="font-mono text-[9px] text-red-500 font-bold block mt-0.5">{m.member_code}</span>
+                            </td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">
+                              {mDetails?.mobile_number || "—"}
+                            </td>
+                            <td className="py-4.5 px-6 font-semibold uppercase text-zinc-300">{m.package_name}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">₹{parseFloat(m.price || "0.00").toFixed(2)}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">{m.start_date}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">{m.end_date}</td>
+                            <td className="py-4.5 px-6">
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
+                                m.status === "Active" 
+                                  ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400" 
+                                  : m.status === "Expired" 
+                                  ? "bg-red-950/40 border border-red-800/30 text-red-500" 
+                                  : "bg-zinc-900 border border-zinc-800 text-zinc-500"
+                              }`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" ? "bg-emerald-400 animate-ping" : m.status === "Expired" ? "bg-red-500" : "bg-zinc-600"}`} />
+                                {m.status}
+                              </span>
+                            </td>
+                            <td className="py-4.5 px-6 text-right pr-6 space-x-2">
+                              <button 
+                                onClick={() => handleSendReminder(m.member_name || "Athlete")}
+                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-white rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer"
+                              >
+                                REMIND
+                              </button>
+                              <button 
+                                onClick={() => handleOpenRenew(m)}
+                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer"
+                              >
+                                RENEW
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    );
+                  })()}
                 </tbody>
               </table>
+
+              {/* Pagination Controls */}
+              {(() => {
+                const totalRenewalPages = Math.ceil(filteredRenewals.length / itemsPerPage) || 1;
+                return filteredRenewals.length > 0 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-950/80 border-t border-zinc-900 p-4.5 text-zinc-400">
+                    <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-500">
+                      SHOWING {(currentPageRenewals - 1) * itemsPerPage + 1} TO {Math.min(currentPageRenewals * itemsPerPage, filteredRenewals.length)} OF {filteredRenewals.length} RENEWALS DETECTED
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        disabled={currentPageRenewals === 1}
+                        onClick={() => setCurrentPageRenewals(prev => Math.max(1, prev - 1))}
+                        className="p-2 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4 text-zinc-300" />
+                      </button>
+                      {Array.from({ length: totalRenewalPages }, (_, i) => i + 1).map(page => (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPageRenewals(page)}
+                          className={`w-9 h-9 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${currentPageRenewals === page
+                            ? "bg-amber-500 border-none text-black shadow-md shadow-amber-500/20"
+                            : "border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 text-zinc-400"
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        disabled={currentPageRenewals === totalRenewalPages}
+                        onClick={() => setCurrentPageRenewals(prev => Math.min(totalRenewalPages, prev + 1))}
+                        className="p-2 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4 text-zinc-300" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
 
-        {/* Tab content 3: Dues */}
-        {activeTab === "dues" && (
+        {/* Tab content 3: Inactive Members */}
+        {activeTab === "inactive" && (
           <div className="space-y-6">
             
             {/* Reports Metric Summary Card */}
@@ -1129,36 +1674,36 @@ export default function MembershipsPage() {
               
               <div className="glassmorphism rounded-2xl p-5 border border-zinc-900/60 flex items-center gap-4 relative overflow-hidden">
                 <div className="w-12 h-12 rounded-xl bg-red-950/20 border border-red-500/10 flex items-center justify-center text-red-500">
-                  <ShieldAlert className="w-6 h-6" />
+                  <UserX className="w-6 h-6" />
                 </div>
                 <div>
-                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">OVERDUE ACCOUNTS</span>
+                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">INACTIVE ATHLETES</span>
                   <h3 className="text-xl font-black text-red-500 font-mono block mt-0.5 uppercase">
-                    {overdueCount} MEMBERS
+                    {inactiveCount} MEMBERS
                   </h3>
                 </div>
               </div>
 
               <div className="glassmorphism rounded-2xl p-5 border border-zinc-900/60 flex items-center gap-4 relative overflow-hidden">
                 <div className="w-12 h-12 rounded-xl bg-amber-950/10 border border-amber-500/10 flex items-center justify-center text-amber-500">
-                  <IndianRupee className="w-6 h-6" />
+                  <AlertCircle className="w-6 h-6" />
                 </div>
                 <div>
-                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">OUTSTANDING COLLECTION</span>
-                    <h3 className="text-xl font-black text-white font-mono block mt-0.5">
-                      ₹{pendingDuesTotal.toFixed(2)}
+                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">COLD ACCOUNTS (&gt;30D)</span>
+                    <h3 className="text-xl font-black text-white font-mono block mt-0.5 uppercase">
+                      {coldAccountsCount} MEMBERS
                     </h3>
                 </div>
               </div>
 
               <div className="glassmorphism rounded-2xl p-5 border border-zinc-900/60 flex items-center gap-4 relative overflow-hidden">
                 <div className="w-12 h-12 rounded-xl bg-emerald-950/20 border border-emerald-500/10 flex items-center justify-center text-emerald-400">
-                  <Activity className="w-6 h-6" />
+                  <ShieldAlert className="w-6 h-6" />
                 </div>
                 <div>
-                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">DUE COLLECTION DYNAMICS</span>
+                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">GATEWAY VERIFICATION</span>
                   <h3 className="text-xl font-black text-emerald-400 block mt-0.5 uppercase text-xs tracking-wider">
-                    SYSTEM SYNCED
+                    ACCESS REVOKED
                   </h3>
                 </div>
               </div>
@@ -1170,76 +1715,146 @@ export default function MembershipsPage() {
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
                 <input
                   type="text"
-                  value={dueSearch}
-                  onChange={(e) => setDueSearch(e.target.value)}
-                  placeholder="Search dues ledger..."
+                  value={inactiveSearch}
+                  onChange={(e) => { setInactiveSearch(e.target.value); setCurrentPageInactive(1); }}
+                  placeholder="Search inactive athletes..."
                   className="w-full bg-zinc-950/80 border border-zinc-900 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/20 rounded-lg py-3 pl-11 pr-4 text-xs text-zinc-200 placeholder-zinc-600 outline-none"
                 />
               </div>
             </div>
 
             <div className="w-full overflow-x-auto rounded-xl border border-zinc-900/60 bg-black/30 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-              <table className="w-full border-collapse text-left min-w-[900px] text-xs">
+              <table className="w-full border-collapse text-left min-w-[1150px] text-xs">
                 <thead>
                   <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-500 uppercase tracking-widest text-[9px] font-bold select-none">
-                    <th className="py-4 px-6">MEMBER</th>
-                    <th className="py-4 px-6">PACKAGE DETAILS</th>
-                    <th className="py-4 px-6">DUE DATE</th>
-                    <th className="py-4 px-6">AMOUNT DUE</th>
-                    <th className="py-4 px-6">AMOUNT PAID</th>
-                    <th className="py-4 px-6">OUTSTANDING</th>
-                    <th className="py-4 px-6">PAYMENT STATUS</th>
-                    <th className="py-4 px-6 text-right pr-8">COLLECTION</th>
+                    <th className="py-4 px-6 w-[80px] text-center">PHOTO</th>
+                    <th className="py-4 px-6">ATHLETE</th>
+                    <th className="py-4 px-6">PHONE</th>
+                    <th className="py-4 px-6">LAST PACKAGE ATTACHED</th>
+                    <th className="py-4 px-6 font-mono">RATE PRICE</th>
+                    <th className="py-4 px-6">START DATE</th>
+                    <th className="py-4 px-6">EXPIRY DATE</th>
+                    <th className="py-4 px-6 font-mono">DAYS ELAPSED</th>
+                    <th className="py-4 px-6">STATUS</th>
+                    <th className="py-4 px-6 text-right pr-8">ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
-                  {filteredDues.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
-                        No payment dues logged in databases matching search parameters.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredDues.map(d => {
-                      const outstanding = parseFloat(d.amount_due) - parseFloat(d.amount_paid);
-                      return (
-                        <tr key={d.id} className="hover:bg-zinc-900/20 hover:text-white transition-all">
-                          <td className="py-4.5 px-6">
-                            <span className="font-bold block text-zinc-200 uppercase">{d.member_name}</span>
-                            <span className="font-mono text-[9px] text-red-500 font-bold block mt-0.5">{d.member_code}</span>
-                          </td>
-                          <td className="py-4.5 px-6 uppercase text-zinc-300">{d.package_name}</td>
-                          <td className="py-4.5 px-6 font-mono text-zinc-400">{d.due_date}</td>
-                          <td className="py-4.5 px-6 font-mono text-zinc-400">₹{parseFloat(d.amount_due).toFixed(2)}</td>
-                          <td className="py-4.5 px-6 font-mono text-zinc-400">₹{parseFloat(d.amount_paid).toFixed(2)}</td>
-                          <td className="py-4.5 px-6 font-mono font-bold text-red-500">₹{outstanding.toFixed(2)}</td>
-                          <td className="py-4.5 px-6">
-                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
-                              d.status === "Paid" 
-                                ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400" 
-                                : d.status === "Overdue" 
-                                ? "bg-red-950/40 border border-red-800/30 text-red-500 animate-pulse" 
-                                : "bg-amber-950/10 border border-amber-900/20 text-amber-500"
-                            }`}>
-                              {d.status}
-                            </span>
-                          </td>
-                          <td className="py-4.5 px-6 text-right pr-6">
-                            {d.status !== "Paid" && (
+                  {(() => {
+                    const totalInactivePages = Math.ceil(filteredInactiveMembers.length / itemsPerPage) || 1;
+                    const paginated = filteredInactiveMembers.slice(
+                      (currentPageInactive - 1) * itemsPerPage,
+                      currentPageInactive * itemsPerPage
+                    );
+                    
+                    return paginated.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
+                          No inactive gym memberships logged in database matching search parameters.
+                        </td>
+                      </tr>
+                    ) : (
+                      paginated.map(m => {
+                        const mDetails = members.find(mbr => mbr.id === m.member);
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const expiry = new Date(m.end_date);
+                        expiry.setHours(0, 0, 0, 0);
+                        const diffTime = expiry.getTime() - today.getTime();
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        const daysElapsed = Math.abs(diffDays);
+
+                        return (
+                          <tr key={m.id} className="hover:bg-zinc-900/20 hover:text-white transition-all">
+                            <td className="py-4.5 px-6">
+                              <div className="flex justify-center">
+                                <div className="relative w-12 h-12 shrink-0 group z-10 hover:z-20">
+                                  <div className="w-12 h-12 rounded-full overflow-hidden border border-zinc-800 bg-zinc-900 flex items-center justify-center shadow-sm transition-all duration-300 group-hover:scale-[2.5] group-hover:z-30 group-hover:shadow-xl group-hover:border-amber-500 origin-center absolute top-0 left-0">
+                                    {mDetails?.profile_picture ? (
+                                      <img src={mDetails.profile_picture} alt="Profile" className="w-full h-full object-cover" />
+                                    ) : (
+                                      <div className="w-full h-full bg-amber-500 flex items-center justify-center text-xs font-black text-black uppercase">
+                                        {m.member_name ? m.member_name[0].toUpperCase() : "A"}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4.5 px-6">
+                              <span className="font-bold block text-zinc-200 uppercase">{m.member_name}</span>
+                              <span className="font-mono text-[9px] text-red-500 font-bold block mt-0.5">{m.member_code}</span>
+                            </td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">
+                              {mDetails?.mobile_number || "—"}
+                            </td>
+                            <td className="py-4.5 px-6 uppercase text-zinc-300 font-semibold">{m.package_name}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">₹{parseFloat(m.price || "0.00").toFixed(2)}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">{m.start_date}</td>
+                            <td className="py-4.5 px-6 font-mono text-zinc-400">{m.end_date}</td>
+                            <td className="py-4.5 px-6 font-mono text-red-500 font-black">{daysElapsed} DAYS AGO</td>
+                            <td className="py-4.5 px-6">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase bg-red-950/40 border border-red-800/30 text-red-500">
+                                Expired
+                              </span>
+                            </td>
+                            <td className="py-4.5 px-6 text-right pr-6">
                               <button 
-                                onClick={() => handleOpenCollect(d)}
-                                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-[9px] rounded uppercase tracking-wider transition-all cursor-pointer"
+                                onClick={() => handleOpenRenew(m)}
+                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
+                                title="RENEW INACTIVE ATHLETE"
                               >
-                                COLLECT
+                                <RefreshCw className="w-3 h-3" />
+                                <span>RENEW</span>
                               </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    );
+                  })()}
                 </tbody>
               </table>
+
+              {/* Pagination Controls */}
+              {(() => {
+                const totalInactivePages = Math.ceil(filteredInactiveMembers.length / itemsPerPage) || 1;
+                return filteredInactiveMembers.length > 0 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-950/80 border-t border-zinc-900 p-4.5 text-zinc-400">
+                    <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-500">
+                      SHOWING {(currentPageInactive - 1) * itemsPerPage + 1} TO {Math.min(currentPageInactive * itemsPerPage, filteredInactiveMembers.length)} OF {filteredInactiveMembers.length} INACTIVE MEMBERS LISTED
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        disabled={currentPageInactive === 1}
+                        onClick={() => setCurrentPageInactive(prev => Math.max(1, prev - 1))}
+                        className="p-2 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4 text-zinc-300" />
+                      </button>
+                      {Array.from({ length: totalInactivePages }, (_, i) => i + 1).map(page => (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPageInactive(page)}
+                          className={`w-9 h-9 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${currentPageInactive === page
+                            ? "bg-amber-500 border-none text-black shadow-md shadow-amber-500/20"
+                            : "border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 text-zinc-400"
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        disabled={currentPageInactive === totalInactivePages}
+                        onClick={() => setCurrentPageInactive(prev => Math.min(totalInactivePages, prev + 1))}
+                        className="p-2 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4 text-zinc-300" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1408,7 +2023,99 @@ export default function MembershipsPage() {
                       />
                     </div>
 
+                    {/* Assigned Trainer */}
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">ASSIGNED TRAINER</label>
+                      <select
+                        value={assignTrainerId}
+                        onChange={(e) => setAssignTrainerId(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none cursor-pointer"
+                      >
+                        <option value="">NO TRAINER ASSIGNED</option>
+                        {trainers
+                          .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
+                          .map(t => (
+                            <option key={t.id} value={t.id.toString()}>
+                              {t.first_name.toUpperCase()} {t.last_name.toUpperCase()}
+                            </option>
+                          ))
+                        }
+                      </select>
+                    </div>
 
+                    {/* Payment inputs */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">PAYMENT VIA</label>
+                        <select
+                          value={assignPaymentMethod}
+                          onChange={(e) => setAssignPaymentMethod(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none cursor-pointer font-bold"
+                        >
+                          <option value="Cash">Cash</option>
+                          <option value="Gpay">Gpay</option>
+                          <option value="Card">Card</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">COLLECTED AMOUNT (₹)</label>
+                        <input
+                          type="number"
+                          required
+                          min="0"
+                          step="any"
+                          value={assignCollectedAmount}
+                          onChange={(e) => setAssignCollectedAmount(e.target.value)}
+                          placeholder={(() => {
+                            const p = packages.find(pkg => pkg.id.toString() === assignPackageId);
+                            return p ? parseFloat(p.price).toFixed(2) : "0.00";
+                          })()}
+                          className={`w-full bg-zinc-950 border focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none font-bold ${
+                            parseFloat(assignCollectedAmount) > parseFloat(packages.find(pkg => pkg.id.toString() === assignPackageId)?.price || "0") ? "border-red-500 text-red-500" : "border-zinc-850"
+                          }`}
+                        />
+                        {parseFloat(assignCollectedAmount) > parseFloat(packages.find(pkg => pkg.id.toString() === assignPackageId)?.price || "0") && (
+                          <span className="text-[9px] text-red-500 font-bold mt-1 block tracking-wider">
+                            CANNOT EXCEED OUTSTANDING DUE OF ₹{parseFloat(packages.find(pkg => pkg.id.toString() === assignPackageId)?.price || "0").toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Live calculations board */}
+                    {(() => {
+                      const p = packages.find(pkg => pkg.id.toString() === assignPackageId);
+                      const basePrice = p ? parseFloat(p.price) : 0;
+                      const collected = assignCollectedAmount === "" ? basePrice : (parseFloat(assignCollectedAmount) || 0);
+                      const pending = Math.max(0, basePrice - collected);
+                      return (
+                        <div className="bg-zinc-900/30 border border-zinc-900 p-5 rounded-2xl space-y-3.5">
+                          <div className="text-white font-black text-[10px] uppercase tracking-widest pb-1 border-b border-zinc-900 flex items-center gap-1.5">
+                            <TrendingUp className="w-4 h-4 text-amber-500" />
+                            <span>Live Net Payment Calculations</span>
+                          </div>
+                          <div className="space-y-2 text-[10px] uppercase tracking-wider font-semibold text-zinc-400">
+                            <div className="flex justify-between">
+                              <span>Base Contract subtotal:</span>
+                              <span className="font-mono text-zinc-200 font-extrabold">₹{basePrice.toFixed(2)}</span>
+                            </div>
+                            <div className="border-t border-zinc-900 pt-2.5 flex justify-between text-xs font-black text-white">
+                              <span>TOTAL OUTSTANDING DUE:</span>
+                              <span className="font-mono text-white font-bold">₹{basePrice.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between text-white font-bold">
+                              <span>COLLECTED AMOUNT:</span>
+                              <span className="font-mono text-zinc-200">₹{collected.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between text-red-500 font-black">
+                              <span>PENDING AMOUNT:</span>
+                              <span className="font-mono">₹{pending.toFixed(2)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <button
                       type="submit"
@@ -1467,8 +2174,15 @@ export default function MembershipsPage() {
                           value={collectAmount}
                           onChange={(e) => setCollectAmount(e.target.value)}
                           placeholder="e.g. 150.00"
-                          className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none"
+                          className={`w-full bg-zinc-950 border focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none ${
+                            selectedDue && parseFloat(collectAmount) > (parseFloat(selectedDue.amount_due) - parseFloat(selectedDue.amount_paid)) ? "border-red-500 text-red-500" : "border-zinc-800"
+                          }`}
                         />
+                        {selectedDue && parseFloat(collectAmount) > (parseFloat(selectedDue.amount_due) - parseFloat(selectedDue.amount_paid)) && (
+                          <span className="text-[9px] text-red-500 font-bold mt-1 block tracking-wider">
+                            CANNOT EXCEED OUTSTANDING BALANCE OF ₹{(parseFloat(selectedDue.amount_due) - parseFloat(selectedDue.amount_paid)).toFixed(2)}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1485,45 +2199,262 @@ export default function MembershipsPage() {
                 {panelMode === "renew_mbr" && selectedMembershipForRenewal && (
                   <form onSubmit={handleSubmitRenewal} className="space-y-4">
                     
-                    <div className="bg-zinc-900/30 border border-zinc-900 p-4 rounded-xl space-y-2 select-none">
-                      <span className="text-[8px] text-zinc-500 font-bold uppercase tracking-wider block">RENEWAL CONTRACT FOR</span>
-                      <h4 className="text-sm font-bold text-white uppercase">{selectedMembershipForRenewal.member_name}</h4>
-                      <p className="text-[9px] text-amber-500 font-mono font-bold tracking-widest uppercase">
-                        PREVIOUS PACKAGE: {selectedMembershipForRenewal.package_name} (EXPIRED/EXPIRING: {selectedMembershipForRenewal.end_date})
-                      </p>
+                    {/* Selected Athlete display summary */}
+                    <div className="bg-zinc-900/30 border border-zinc-900 p-4 rounded-xl flex justify-between items-center select-none">
+                      <div>
+                        <span className="text-[8px] text-zinc-500 font-bold block uppercase tracking-widest">MEMBER NAME</span>
+                        <span className="text-xs text-white font-black block uppercase mt-0.5">
+                          {selectedMembershipForRenewal.member_name}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[9px] font-bold text-red-500">{selectedMembershipForRenewal.member_code}</span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">SELECT PACKAGE CONFIG</label>
-                      <select
-                        value={renewPackageId}
-                        onChange={(e) => setRenewPackageId(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none cursor-pointer"
+                    <div className="bg-zinc-900/10 border border-zinc-900/40 p-3.5 rounded-lg text-zinc-400 text-[10px] uppercase tracking-wider font-semibold">
+                      <span>PREVIOUS PACKAGE: {selectedMembershipForRenewal.package_name} (EXPIRED/EXPIRING: {selectedMembershipForRenewal.end_date})</span>
+                    </div>
+
+                    {/* Selection type trigger tabs */}
+                    <div className="grid grid-cols-2 gap-2 border-b border-zinc-900 pb-3">
+                      <button
+                        type="button"
+                        onClick={() => setRenewAssignmentType("preset")}
+                        className={`py-2 rounded text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer ${renewAssignmentType === "preset"
+                          ? "bg-amber-500 text-black shadow-sm"
+                          : "bg-zinc-900 text-zinc-400 hover:bg-zinc-850"
+                          }`}
                       >
-                        {packages.filter(p => p.status === "Active").map(p => (
-                          <option key={p.id} value={p.id}>{p.package_name} (₹{parseFloat(p.price).toFixed(0)} / {p.duration_months} M)</option>
-                        ))}
-                      </select>
+                        SELECT PACKAGE
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenewAssignmentType("custom")}
+                        className={`py-2 rounded text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer ${renewAssignmentType === "custom"
+                          ? "bg-amber-500 text-black shadow-sm"
+                          : "bg-zinc-900 text-zinc-400 hover:bg-zinc-850"
+                          }`}
+                      >
+                        CUSTOM PACKAGE
+                      </button>
                     </div>
 
+                    {/* If Preset Package Option is active */}
+                    {renewAssignmentType === "preset" && (
+                      <div className="space-y-4 animate-fadeIn">
+                        <div>
+                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">SELECT PACKGES</label>
+                          <select
+                            value={renewPackageId}
+                            onChange={(e) => setRenewPackageId(e.target.value)}
+                            className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none cursor-pointer"
+                          >
+                            {packages.filter(p => p.status === "Active").map(p => (
+                              <option key={p.id} value={p.id.toString()}>
+                                {p.package_name.toUpperCase()} // ₹{parseFloat(p.price).toFixed(0)} ({p.duration_months}M)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">SELECT SPECIAL OFFER</label>
+                          <select
+                            value={renewSelectedOfferId}
+                            onChange={(e) => setRenewSelectedOfferId(e.target.value)}
+                            className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none cursor-pointer"
+                          >
+                            <option value="">NO OFFER ATTACHED (0% OFF)</option>
+                            {offers.map(o => (
+                              <option key={o.id} value={o.id.toString()}>
+                                {o.offer_name.toUpperCase()} // {parseFloat(o.discount_percentage).toFixed(0)}% OFF
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* If Custom Month durations is active */}
+                    {renewAssignmentType === "custom" && (
+                      <div className="space-y-4 animate-fadeIn">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">CUSTOM DURATION</label>
+                            <select
+                              value={renewCustomMonths}
+                              onChange={(e) => setRenewCustomMonths(parseInt(e.target.value))}
+                              className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none cursor-pointer"
+                            >
+                              {[1, 2, 3, 4, 5, 6, 8, 10, 12].map(m => (
+                                <option key={m} value={m}>{m} {m === 1 ? "MONTH" : "MONTHS"}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">CUSTOM CONTRACT AMOUNT (₹)</label>
+                            <input
+                              type="number"
+                              required
+                              min="0"
+                              value={renewCustomPrice}
+                              onChange={(e) => setRenewCustomPrice(e.target.value)}
+                              placeholder="e.g. 200.00"
+                              className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Shared Admission Fees & Promo codes */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">ADMISSION FEE (₹)</label>
+                        <input
+                          type="number"
+                          required
+                          min="0"
+                          value={renewAdmissionFees}
+                          onChange={(e) => setRenewAdmissionFees(e.target.value)}
+                          placeholder="0.00"
+                          className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">APPLY PROMO COUPON</label>
+                        <select
+                          value={renewSelectedPromoId}
+                          onChange={(e) => setRenewSelectedPromoId(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none cursor-pointer"
+                        >
+                          <option value="">NO PROMO CODE APPLIED</option>
+                          {promos.map(pr => (
+                            <option key={pr.id} value={pr.id.toString()}>
+                              {pr.code} (-₹{parseFloat(pr.discount_amount).toFixed(0)})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Start Date */}
                     <div className="space-y-1.5">
-                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">RENEWAL START DATE</label>
+                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">CONTRACT START DATE</label>
                       <input
                         type="date"
                         required
                         value={renewStartDate}
                         onChange={(e) => setRenewStartDate(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none"
+                        className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none"
                       />
                     </div>
 
+                    {/* Assigned Trainer */}
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">ASSIGNED TRAINER</label>
+                      <select
+                        value={renewTrainerId}
+                        onChange={(e) => setRenewTrainerId(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none cursor-pointer font-bold"
+                      >
+                        <option value="">NO TRAINER ASSIGNED</option>
+                        {trainers
+                          .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
+                          .map(t => (
+                            <option key={t.id} value={t.id.toString()}>
+                              {t.first_name.toUpperCase()} {t.last_name.toUpperCase()}
+                            </option>
+                          ))
+                        }
+                      </select>
+                    </div>
 
+                    {/* Payment Collection Inputs */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">PAYMENT VIA</label>
+                        <select
+                          value={renewPaymentMethod}
+                          onChange={(e) => setRenewPaymentMethod(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none cursor-pointer"
+                        >
+                          <option value="Cash">Cash</option>
+                          <option value="Gpay">Gpay</option>
+                          <option value="Card">Card</option>
+                        </select>
+                      </div>
 
+                      <div>
+                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold block pl-0.5 mb-1">COLLECTED AMOUNT (₹)</label>
+                        <input
+                          type="number"
+                          required
+                          min="0"
+                          step="any"
+                          value={renewCollectedAmount}
+                          onChange={(e) => setRenewCollectedAmount(e.target.value)}
+                          placeholder={renewCalcs.netTotal.toFixed(2)}
+                          className={`w-full bg-zinc-950 border focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none ${
+                            parseFloat(renewCollectedAmount) > renewCalcs.netTotal ? "border-red-500 text-red-500" : "border-zinc-850"
+                          }`}
+                        />
+                        {parseFloat(renewCollectedAmount) > renewCalcs.netTotal && (
+                          <span className="text-[9px] text-red-500 font-bold mt-1 block tracking-wider">
+                            CANNOT EXCEED OUTSTANDING DUE OF ₹{renewCalcs.netTotal.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Beautiful Live payment calculations board */}
+                    <div className="bg-zinc-900/30 border border-zinc-900 p-5 rounded-2xl space-y-3.5">
+                      <div className="text-white font-black text-[10px] uppercase tracking-widest pb-1 border-b border-zinc-900 flex items-center gap-1.5">
+                        <TrendingUp className="w-4 h-4 text-amber-500" />
+                        <span>Live Net Payment Calculations</span>
+                      </div>
+
+                      <div className="space-y-2 text-[10px] uppercase tracking-wider font-semibold text-zinc-400">
+                        <div className="flex justify-between">
+                          <span>Base Contract subtotal:</span>
+                          <span className="font-mono text-zinc-200 font-extrabold">₹{renewCalcs.subtotal.toFixed(2)}</span>
+                        </div>
+
+                        <div className="flex justify-between text-emerald-400">
+                          <span>Admission Entrance Fee (+):</span>
+                          <span className="font-mono font-extrabold">+₹{renewCalcs.fees.toFixed(2)}</span>
+                        </div>
+
+                        <div className="flex justify-between text-red-500">
+                          <span>Applied Campaigns / Coupon discount (-):</span>
+                          <span className="font-mono font-extrabold">-₹{renewCalcs.totalDiscount.toFixed(2)}</span>
+                        </div>
+
+                        <div className="border-t border-zinc-900 pt-2.5 flex justify-between text-xs font-black text-white">
+                          <span>TOTAL OUTSTANDING DUE:</span>
+                          <span className="font-mono text-white font-bold">₹{renewCalcs.netTotal.toFixed(2)}</span>
+                        </div>
+
+                        <div className="flex justify-between text-white font-bold">
+                          <span>COLLECTED AMOUNT:</span>
+                          <span className="font-mono text-zinc-200">₹{(renewCollectedAmount === "" ? renewCalcs.netTotal : parseFloat(renewCollectedAmount) || 0).toFixed(2)}</span>
+                        </div>
+
+                        <div className="flex justify-between text-red-500 font-black">
+                          <span>PENDING AMOUNT:</span>
+                          <span className="font-mono">₹{Math.max(0, renewCalcs.netTotal - (renewCollectedAmount === "" ? renewCalcs.netTotal : parseFloat(renewCollectedAmount) || 0)).toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Submit payment button */}
                     <button
                       type="submit"
-                      className="w-full bg-amber-500 hover:bg-amber-400 text-black rounded-lg py-3.5 px-4 font-bold text-xs uppercase tracking-widest transition-all cursor-pointer mt-8"
+                      className="w-full relative overflow-hidden bg-amber-500 hover:bg-amber-450 active:bg-amber-600 text-black rounded-lg py-4 px-4 font-bold text-xs uppercase tracking-widest transition-all duration-300 shadow-[0_4px_12px_rgba(245,158,11,0.2)] flex items-center justify-center gap-2 cursor-pointer mt-8"
                     >
-                      COMMIT MEMBERSHIP RENEWAL
+                      <Sparkles className="w-4.5 h-4.5 animate-pulse" />
+                      <span>PROCEED PAYMENT & COMPLETED</span>
                     </button>
                   </form>
                 )}

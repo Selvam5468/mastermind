@@ -4,7 +4,8 @@ from .models import (
     OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
     Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
     FoodItem, DietMasterItem, DietAssignment,
-    MemberQuery, MemberAttendance
+    MemberQuery, MemberAttendance, AccountLedger,
+    StaffAttendance, AttendanceCorrection, BiometricSyncLog
 )
 
 class RolePermissionSerializer(serializers.ModelSerializer):
@@ -54,6 +55,8 @@ class RoleSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     role_name = serializers.CharField(source='role.role_name', read_only=True)
+    username = serializers.CharField(required=False, allow_blank=True)
+    password = serializers.CharField(required=False, allow_blank=True)
     
     class Meta:
         model = User
@@ -76,6 +79,7 @@ class MembershipSerializer(serializers.ModelSerializer):
     member_gender = serializers.CharField(source='member.gender', read_only=True)
     package_name = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
+    assigned_trainer_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Membership
@@ -91,6 +95,11 @@ class MembershipSerializer(serializers.ModelSerializer):
         if obj.package:
             return obj.package.price
         return obj.custom_price
+
+    def get_assigned_trainer_name(self, obj):
+        if obj.assigned_trainer:
+            return f"{obj.assigned_trainer.first_name} {obj.assigned_trainer.last_name}"
+        return "None"
 
 class MembershipDueSerializer(serializers.ModelSerializer):
     member_name = serializers.CharField(source='membership.member.__str__', read_only=True)
@@ -318,4 +327,38 @@ class MemberAttendanceSerializer(serializers.ModelSerializer):
 
     def get_member_name(self, obj):
         return f"{obj.member.first_name} {obj.member.last_name}"
+
+class AccountLedgerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AccountLedger
+        fields = '__all__'
+
+class StaffAttendanceSerializer(serializers.ModelSerializer):
+    staff_name = serializers.SerializerMethodField()
+    class Meta:
+        model = StaffAttendance
+        fields = '__all__'
+    def get_staff_name(self, obj):
+        return f"{obj.user.first_name} {obj.user.last_name}"
+
+class AttendanceCorrectionSerializer(serializers.ModelSerializer):
+    entity_name = serializers.SerializerMethodField()
+    class Meta:
+        model = AttendanceCorrection
+        fields = '__all__'
+    def get_entity_name(self, obj):
+        if obj.attendance_type == 'Member':
+            m = Member.objects.filter(id=obj.entity_id).first()
+            return f"{m.first_name} {m.last_name}" if m else "Unknown Member"
+        elif obj.attendance_type == 'Trainer':
+            t = Trainer.objects.filter(id=obj.entity_id).first()
+            return f"{t.first_name} {t.last_name}" if t else "Unknown Trainer"
+        else:
+            u = User.objects.filter(id=obj.entity_id).first()
+            return f"{u.first_name} {u.last_name}" if u else "Unknown Staff"
+
+class BiometricSyncLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BiometricSyncLog
+        fields = '__all__'
 

@@ -31,6 +31,7 @@ interface Member {
   height?: string;
   weight?: string;
   fitness_goal?: string;
+  expected_package?: string;
   profile_picture?: string;
   created_at: string;
 }
@@ -96,6 +97,9 @@ export default function MembersPage() {
   const [profilePicture, setProfilePicture] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [collectedAmount, setCollectedAmount] = useState("");
+  const [assignTrainerId, setAssignTrainerId] = useState("");
+  const [trainers, setTrainers] = useState<any[]>([]);
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
   // Fetch Members List
   const fetchMembers = async () => {
@@ -187,6 +191,9 @@ export default function MembersPage() {
 
       const prRes = await fetch("http://127.0.0.1:8000/api/promocodes/");
       if (prRes.ok) setPromos(await prRes.json());
+
+      const trRes = await fetch("http://127.0.0.1:8000/api/trainers/");
+      if (trRes.ok) setTrainers(await trRes.json());
     } catch (e) {
       console.warn("Assignment options fetch offline. Loading presets.", e);
       setPackages([
@@ -202,6 +209,12 @@ export default function MembersPage() {
         { id: 1, code: "WELCOME10", discount_amount: "10.00", status: "Active" },
         { id: 2, code: "MUFIFORTY", discount_amount: "40.00", status: "Active" }
       ]);
+      setTrainers([
+        { id: 1, first_name: "Chris", last_name: "Bumstead", status: "Active" },
+        { id: 2, first_name: "Arnold", last_name: "Schwarzenegger", status: "Active" },
+        { id: 3, first_name: "Individual", last_name: "Trainer", status: "Active" },
+        { id: 4, first_name: "ALL", last_name: "TRAINER", status: "Active" }
+      ]);
     }
   };
 
@@ -216,6 +229,7 @@ export default function MembersPage() {
 
     try {
       const userObj = storedUser ? JSON.parse(storedUser) : null;
+      setCurrentUser(userObj);
       // Master Admin absolute override
       if (userObj?.username === "admin" || userObj?.role === "Master Admin") {
         setAuthorized(true);
@@ -248,6 +262,138 @@ export default function MembersPage() {
     setToastMessage(msg);
     setToastType(type);
     setToastShow(true);
+  };
+
+  const handlePrintMembershipInvoice = (mship: any) => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    // Find the associated due details
+    const matchingDue = dues.find(d => d.membership === mship.id);
+    const basePrice = parseFloat(mship.price || "0.00");
+    const admissionFees = parseFloat(mship.admission_fees || "0.00");
+    const discountAmount = parseFloat(mship.discount_amount || "0.00");
+    const totalDue = matchingDue ? parseFloat(matchingDue.amount_due) : (basePrice + admissionFees - discountAmount);
+    const amountPaid = matchingDue ? parseFloat(matchingDue.amount_paid) : totalDue;
+    const outstanding = Math.max(0, totalDue - amountPaid);
+    const paymentMethod = matchingDue?.payment_method || "Cash";
+
+    // Find trainer name
+    const trainerName = mship.assigned_trainer_name || "None";
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Membership Invoice - ${mship.member_code || 'MUFI'}</title>
+          <style>
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1f2937; padding: 40px; margin: 0; }
+            .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #ef4444; padding-bottom: 20px; margin-bottom: 30px; }
+            .logo-text { font-size: 28px; font-weight: 900; letter-spacing: 0.15em; color: #ef4444; margin: 0; }
+            .logo-sub { font-size: 10px; color: #6b7280; letter-spacing: 0.3em; text-transform: uppercase; margin-top: 4px; font-weight: bold; }
+            .invoice-title { font-size: 20px; font-weight: bold; color: #111827; text-align: right; }
+            .details { display: grid; grid-template-cols: 1fr 1fr; gap: 40px; margin-bottom: 40px; }
+            .details h3 { font-size: 12px; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+            .details p { font-size: 14px; font-weight: 600; margin: 0; line-height: 1.5; }
+            .table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+            .table th { background-color: #f3f4f6; text-align: left; padding: 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: bold; color: #374151; border-bottom: 1px solid #e5e7eb; }
+            .table td { padding: 16px 12px; font-size: 13px; border-bottom: 1px solid #e5e7eb; color: #4b5563; }
+            .totals { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+            .total-row { display: flex; justify-content: space-between; width: 300px; font-size: 14px; border-bottom: 1px dashed #e5e7eb; padding-bottom: 8px; }
+            .total-row.grand-total { border-bottom: none; font-size: 18px; font-weight: 800; color: #ef4444; padding-top: 8px; }
+            .footer { margin-top: 60px; border-top: 1px solid #e5e7eb; padding-top: 20px; text-align: center; font-size: 10px; color: #9ca3af; letter-spacing: 0.1em; text-transform: uppercase; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <div class="logo-text">MU-FI</div>
+              <div class="logo-sub">MUSCLE FITNESS STUDIO</div>
+            </div>
+            <div class="invoice-title">
+              MEMBERSHIP INVOICE / RECEIPT<br/>
+              <span style="font-size: 14px; color: #4b5563; font-weight: normal;">#MUFI-INV-${mship.id}</span>
+            </div>
+          </div>
+          
+          <div class="details">
+            <div>
+              <h3>Billed To (Member Details)</h3>
+              <p style="font-size: 16px; color: #111827; text-transform: uppercase;">${mship.member_name || "Athlete"}</p>
+              <p style="font-weight: normal; color: #6b7280; margin-top: 5px;">Member Code: ${mship.member_code || ""}</p>
+              <p style="font-weight: normal; color: #6b7280;">Contract Period: ${mship.start_date} to ${mship.end_date}</p>
+            </div>
+            <div style="text-align: right;">
+              <h3>Membership Metadata</h3>
+              <p>Status: <span style="color: #10b981; font-weight: bold; text-transform: uppercase;">${mship.status}</span></p>
+              <p style="font-weight: normal; color: #6b7280; margin-top: 5px;">Assigned Trainer: ${trainerName}</p>
+              <p style="font-weight: normal; color: #6b7280;">Payment Mode: ${paymentMethod}</p>
+            </div>
+          </div>
+          
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Membership Description</th>
+                <th style="text-align: right;">Duration</th>
+                <th style="text-align: right;">Rate Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>${mship.package_name || "Custom Gym Package"}</strong>
+                  <div style="font-size: 11px; color: #9ca3af; margin-top: 4px;">Assigned on start date: ${mship.start_date}</div>
+                </td>
+                <td style="text-align: right;">
+                  ${mship.custom_duration_months ? mship.custom_duration_months + ' Month(s)' : "Standard"}
+                </td>
+                <td style="text-align: right; font-weight: 600;">₹${basePrice.toFixed(2)}</td>
+              </tr>
+              ${admissionFees > 0 ? `
+              <tr>
+                <td>Admission Entrance Fee</td>
+                <td style="text-align: right;">—</td>
+                <td style="text-align: right; font-weight: 600;">+₹${admissionFees.toFixed(2)}</td>
+              </tr>
+              ` : ''}
+              ${discountAmount > 0 ? `
+              <tr>
+                <td>Applied Campaigns / Coupon Discount</td>
+                <td style="text-align: right;">—</td>
+                <td style="text-align: right; font-weight: 600; color: #ef4444;">-₹${discountAmount.toFixed(2)}</td>
+              </tr>
+              ` : ''}
+            </tbody>
+          </table>
+          
+          <div class="totals">
+            <div class="total-row">
+              <span>Total Dues:</span>
+              <span>₹${totalDue.toFixed(2)}</span>
+            </div>
+            <div class="total-row">
+              <span>Paid Amount:</span>
+              <span style="color: #10b981; font-weight: bold;">₹${amountPaid.toFixed(2)}</span>
+            </div>
+            <div class="total-row grand-total">
+              <span>Net Outstanding:</span>
+              <span>₹${outstanding.toFixed(2)}</span>
+            </div>
+          </div>
+          
+          <div class="footer">
+            Thank you for training with MU-FI Muscle Fitness Studio // All rights secured elite inc.
+          </div>
+          <script>
+            window.onload = function() {
+              window.print();
+              window.close();
+            }
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   const handleOpenCreate = () => {
@@ -298,7 +444,11 @@ export default function MembersPage() {
   const handleOpenAssign = (member: Member) => {
     setSelectedMember(member);
     setAssignmentType("preset");
-    setSelectedPackageId(packages.length > 0 ? packages[0].id.toString() : "");
+    
+    // Auto-select package matching expected package if exists
+    const matchedPkg = packages.find(p => p.package_name.toLowerCase().trim() === member.expected_package?.toLowerCase().trim());
+    setSelectedPackageId(matchedPkg ? matchedPkg.id.toString() : (packages.length > 0 ? packages[0].id.toString() : ""));
+    
     setSelectedOfferId("");
     setCustomMonths(1);
     setCustomPrice("");
@@ -445,6 +595,12 @@ export default function MembersPage() {
       }
     }
 
+    const collectedAmtVal = collectedAmount === "" ? calcs.netTotal : parseFloat(collectedAmount);
+    if (collectedAmtVal > calcs.netTotal) {
+      showToast("Collected amount cannot exceed total outstanding due of ₹" + calcs.netTotal.toFixed(2), "error");
+      return;
+    }
+
     const payload = {
       member: selectedMember.id,
       package: assignmentType === "preset" ? parseInt(selectedPackageId) : null,
@@ -455,8 +611,10 @@ export default function MembersPage() {
       start_date: assignStartDate,
       auto_renew: assignAutoRenew,
       status: "Active",
-      collected_amount: collectedAmount === "" ? calcs.netTotal : parseFloat(collectedAmount),
-      payment_method: paymentMethod
+      collected_amount: collectedAmtVal,
+      payment_method: paymentMethod,
+      assigned_trainer: assignTrainerId ? parseInt(assignTrainerId) : null,
+      payment_handler: currentUser ? currentUser.name : "Admin"
     };
 
     try {
@@ -467,9 +625,11 @@ export default function MembersPage() {
       });
 
       if (res.ok) {
+        const createdMship = await res.json();
         showToast("Membership package assigned, and outstanding dues transaction logged!", "success");
         fetchMembers();
         setPanelMode(null);
+        handlePrintMembershipInvoice(createdMship);
       } else {
         const errs = await res.json();
         showToast(JSON.stringify(errs) || "Failed to commit contract.", "error");
@@ -477,10 +637,21 @@ export default function MembersPage() {
     } catch (e) {
       console.error("Assignment Error:", e);
       // Offline fallback: add active membership to local state to hide button in UI
+      setMembers(members.map(m => m.id === selectedMember.id ? { ...m, status: "Active" } : m));
+      const trainerObj = trainers.find(t => t.id.toString() === assignTrainerId);
       const dummyMship = {
         id: Date.now(),
         member: selectedMember.id,
-        status: "Active"
+        member_name: `${selectedMember.first_name} ${selectedMember.last_name}`,
+        member_code: selectedMember.member_code,
+        price: basePrice.toFixed(2),
+        admission_fees: parseFloat(admissionFees).toFixed(2),
+        discount_amount: discAmount.toFixed(2),
+        start_date: assignStartDate,
+        end_date: new Date(new Date(assignStartDate).setMonth(new Date(assignStartDate).getMonth() + (assignmentType === "preset" ? (packages.find(p => p.id.toString() === selectedPackageId)?.duration_months || 1) : customMonths))).toISOString().split('T')[0],
+        status: "Active",
+        assigned_trainer: assignTrainerId ? parseInt(assignTrainerId) : undefined,
+        assigned_trainer_name: trainerObj ? `${trainerObj.first_name} ${trainerObj.last_name}` : "None"
       };
       setMemberships([dummyMship, ...memberships]);
 
@@ -488,16 +659,19 @@ export default function MembersPage() {
       const dummyDue = {
         id: Date.now() + 1,
         membership: dummyMship.id,
+        member_name: dummyMship.member_name,
+        member_code: dummyMship.member_code,
         due_date: assignStartDate,
         amount_due: calcs.netTotal.toFixed(2),
-        amount_paid: (collectedAmount === "" ? calcs.netTotal : parseFloat(collectedAmount)).toFixed(2),
-        status: (collectedAmount === "" ? calcs.netTotal : parseFloat(collectedAmount)) >= calcs.netTotal ? "Paid" : "Pending",
+        amount_paid: collectedAmtVal.toFixed(2),
+        status: collectedAmtVal >= calcs.netTotal ? "Paid" : "Pending",
         payment_method: paymentMethod
       };
       setDues([dummyDue, ...dues]);
 
       showToast("Offline: Assignment simulated in local session memory successfully.", "success");
       setPanelMode(null);
+      handlePrintMembershipInvoice(dummyMship);
     }
   };
 
@@ -645,13 +819,54 @@ export default function MembersPage() {
             </h1>
           </div>
 
-          <button
-            onClick={handleOpenCreate}
-            className="flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-xs uppercase tracking-widest rounded-lg px-5 py-3.5 transition-all duration-300 shadow-[0_0_15px_rgba(225,29,72,0.15)] hover:shadow-[0_0_25px_rgba(225,29,72,0.3)] cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>REGISTER NEW ATHLETE</span>
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => {
+                const link = window.location.origin + "/members/register";
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(link)
+                    .then(() => showToast("Public registration link copied to clipboard!", "success"))
+                    .catch(() => fallbackCopy(link));
+                } else {
+                  fallbackCopy(link);
+                }
+
+                function fallbackCopy(text: string) {
+                  try {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    textArea.style.position = "fixed";
+                    textArea.style.top = "0";
+                    textArea.style.left = "0";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    const successful = document.execCommand("copy");
+                    document.body.removeChild(textArea);
+                    if (successful) {
+                      showToast("Public registration link copied to clipboard!", "success");
+                    } else {
+                      showToast("Could not copy link automatically. Please copy the URL manually.", "error");
+                    }
+                  } catch (err) {
+                    showToast("Could not copy link automatically. Please copy the URL manually.", "error");
+                  }
+                }
+              }}
+              className="flex items-center justify-center gap-2 bg-zinc-900 border border-zinc-850 text-zinc-350 hover:bg-zinc-800 active:bg-zinc-950 font-bold text-xs uppercase tracking-widest rounded-lg px-5 py-3.5 transition-all duration-300 cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4 stroke-[3]" />
+              <span>COPY REGISTER LINK</span>
+            </button>
+
+            <button
+              onClick={handleOpenCreate}
+              className="flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-xs uppercase tracking-widest rounded-lg px-5 py-3.5 transition-all duration-300 shadow-[0_0_15px_rgba(225,29,72,0.15)] hover:shadow-[0_0_25px_rgba(225,29,72,0.3)] cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>REGISTER NEW MEMBER</span>
+            </button>
+          </div>
         </div>
 
         {/* Search controls */}
@@ -742,9 +957,15 @@ export default function MembersPage() {
                         <td className="py-4.5 px-6">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${m.status === "Active"
                             ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400"
+                            : m.status === "Waiting" || m.status === "Pending"
+                            ? "bg-amber-950/40 border border-amber-800/40 text-amber-500"
                             : "bg-zinc-900 border border-zinc-800 text-zinc-500"
                             }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" ? "bg-emerald-400 animate-ping" : "bg-zinc-600"}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" 
+                              ? "bg-emerald-400 animate-ping" 
+                              : m.status === "Waiting" || m.status === "Pending"
+                              ? "bg-amber-500 animate-pulse" 
+                              : "bg-zinc-600"}`} />
                             {m.status}
                           </span>
                         </td>
@@ -943,6 +1164,13 @@ export default function MembersPage() {
                         <span className="text-[8px] text-zinc-400 tracking-wider uppercase block mb-1">Joining Date</span>
                         <span className="text-xs text-zinc-800 font-mono font-bold block">{selectedMember.joining_date}</span>
                       </div>
+
+                      {selectedMember.expected_package && (
+                        <div className="bg-amber-50/60 border border-amber-200/50 p-4 rounded-xl col-span-2">
+                          <span className="text-[8px] text-amber-600 tracking-wider uppercase block mb-1 font-bold">Expected Membership Package Preference</span>
+                          <span className="text-xs text-amber-800 font-bold uppercase block">{selectedMember.expected_package}</span>
+                        </div>
+                      )}
 
                     </div>
 
@@ -1430,6 +1658,26 @@ export default function MembersPage() {
                       />
                     </div>
 
+                    {/* Assigned Trainer */}
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">ASSIGNED TRAINER</label>
+                      <select
+                        value={assignTrainerId}
+                        onChange={(e) => setAssignTrainerId(e.target.value)}
+                        className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-bold outline-none cursor-pointer focus:border-red-500"
+                      >
+                        <option value="">NO TRAINER ASSIGNED</option>
+                        {trainers
+                          .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
+                          .map(t => (
+                            <option key={t.id} value={t.id.toString()}>
+                              {t.first_name.toUpperCase()} {t.last_name.toUpperCase()}
+                            </option>
+                          ))
+                        }
+                      </select>
+                    </div>
+
                     {/* Payment Collection Inputs */}
                     <div className="grid grid-cols-2 gap-4">
                       <div>
@@ -1455,8 +1703,14 @@ export default function MembersPage() {
                           value={collectedAmount}
                           onChange={(e) => setCollectedAmount(e.target.value)}
                           placeholder={calcs.netTotal.toFixed(2)}
-                          className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-semibold outline-none focus:border-red-500"
+                          className={`w-full bg-white border rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-semibold outline-none focus:border-red-500 ${parseFloat(collectedAmount) > calcs.netTotal ? "border-red-500 text-red-600 focus:ring-1 focus:ring-red-500/20" : "border-zinc-200"
+                            }`}
                         />
+                        {parseFloat(collectedAmount) > calcs.netTotal && (
+                          <span className="text-[9px] text-red-500 font-bold mt-1 block tracking-wider">
+                            CANNOT EXCEED OUTSTANDING DUE OF ₹{calcs.netTotal.toFixed(2)}
+                          </span>
+                        )}
                       </div>
                     </div>
 

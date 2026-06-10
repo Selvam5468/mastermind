@@ -6,7 +6,7 @@ import Link from "next/link";
 import {
   Dumbbell, LogOut, Medal, Users, UserCheck, Shield,
   Bell, Moon, Sun, Code, Heart, Play, Calendar, Settings,
-  Apple, ClipboardList, TrendingUp
+  Apple, ClipboardList, TrendingUp, DollarSign, Fingerprint, Activity
 } from "lucide-react";
 
 // Flexing Muscle custom SVG icon representing premium fitness branding
@@ -133,42 +133,10 @@ export default function Navbar() {
       ]
     },
     {
-      name: "User Management",
+      name: "Staff Management",
+      href: "/staff",
       icon: <Shield className="w-[18px] h-[18px]" />,
-      visible: user?.role !== "Trainer" && user?.role !== "Member" && (hasAccess("User Management/Users") || hasAccess("User Management/Roles") || hasAccess("User Management")),
-      subItems: [
-        {
-          name: "Users",
-          href: "/users",
-          icon: <Shield className="w-3.5 h-3.5" />,
-          visible: hasAccess("User Management/Users") || hasAccess("User Management"),
-        },
-        {
-          name: "Roles",
-          href: "/roles",
-          icon: <Medal className="w-3.5 h-3.5" />,
-          visible: hasAccess("User Management/Roles") || hasAccess("User Management"),
-        },
-      ]
-    },
-    {
-      name: "Trainer Module",
-      icon: <UserCheck className="w-[18px] h-[18px]" />,
-      visible: user?.role !== "Trainer" && user?.role !== "Member" && (hasAccess("Trainer Module/Trainers") || hasAccess("Trainer Module/Trainer Management") || hasAccess("Trainer Module")),
-      subItems: [
-        {
-          name: "Trainers",
-          href: "/trainers",
-          icon: <UserCheck className="w-3.5 h-3.5" />,
-          visible: hasAccess("Trainer Module/Trainers") || hasAccess("Trainer Module"),
-        },
-        {
-          name: "Trainer Management",
-          href: "/trainer-management",
-          icon: <Calendar className="w-3.5 h-3.5" />,
-          visible: hasAccess("Trainer Module/Trainer Management") || hasAccess("Trainer Module"),
-        },
-      ]
+      visible: user?.role !== "Trainer" && user?.role !== "Member" && (hasAccess("Staff Management") || hasAccess("User Management")),
     },
     {
       name: "Diet Management",
@@ -198,6 +166,68 @@ export default function Navbar() {
           href: "/diet-reports",
           icon: <TrendingUp className="w-3.5 h-3.5" />,
           visible: user?.role === "Trainer" || (user?.role !== "Member" && (hasAccess("Diet Management/Diet Reports") || hasAccess("Diet Management")), true),
+        },
+      ]
+    },
+    {
+      name: "Accounts Management",
+      icon: <DollarSign className="w-[18px] h-[18px]" />,
+      visible: user?.role !== "Trainer" && user?.role !== "Member" && (hasAccess("Accounts Management") || hasAccess("Accounts Management/Account Ledger")),
+      subItems: [
+        {
+          name: "Account Ledger",
+          href: "/accounts/ledger",
+          icon: <TrendingUp className="w-3.5 h-3.5" />,
+          visible: hasAccess("Accounts Management/Account Ledger") || hasAccess("Accounts Management"),
+        },
+        {
+          name: "Financial Dues",
+          href: "/accounts/dues",
+          icon: <DollarSign className="w-3.5 h-3.5" />,
+          visible: hasAccess("Accounts Management/Account Ledger") || hasAccess("Accounts Management"),
+        }
+      ]
+    },
+    {
+      name: "Attendance",
+      icon: <Fingerprint className="w-[18px] h-[18px]" />,
+      visible: user?.role !== "Trainer" && user?.role !== "Member" && hasAccess("Dashboard"),
+      subItems: [
+        {
+          name: "Dashboard",
+          href: "/attendance",
+          icon: <Activity className="w-3.5 h-3.5" />,
+          visible: true,
+        },
+        {
+          name: "Member Attendance",
+          href: "/attendance/members",
+          icon: <Users className="w-3.5 h-3.5" />,
+          visible: true,
+        },
+        {
+          name: "Staff & Trainer",
+          href: "/attendance/staff-trainers",
+          icon: <Users className="w-3.5 h-3.5" />,
+          visible: true,
+        },
+        {
+          name: "Attendance Sheet",
+          href: "/attendance/sheet",
+          icon: <ClipboardList className="w-3.5 h-3.5" />,
+          visible: true,
+        },
+        {
+          name: "Corrections Queue",
+          href: "/attendance/corrections",
+          icon: <ClipboardList className="w-3.5 h-3.5" />,
+          visible: true,
+        },
+        {
+          name: "Biometric Logs",
+          href: "/attendance/biometric",
+          icon: <Activity className="w-3.5 h-3.5" />,
+          visible: true,
         },
       ]
     },

@@ -5,7 +5,8 @@ from .views import (
     MembershipViewSet, MembershipDueViewSet, OfferMasterViewSet, PromoCodeMasterViewSet, 
     DietMasterViewSet, CommunicationMasterViewSet, PaymentGatewaySettingViewSet,
     TrainerViewSet, TrainerScheduleViewSet, TrainerAttendanceViewSet, TrainerLeaveViewSet,
-    FoodItemViewSet, DietAssignmentViewSet, MemberQueryViewSet, MemberAttendanceViewSet, ChangePasswordView
+    FoodItemViewSet, DietAssignmentViewSet, MemberQueryViewSet, MemberAttendanceViewSet, ChangePasswordView,
+    AccountLedgerViewSet, StaffAttendanceViewSet, BiometricSyncLogViewSet, AttendanceCorrectionViewSet
 )
 
 router = DefaultRouter()
@@ -28,6 +29,10 @@ router.register(r'food-items', FoodItemViewSet, basename='food-item')
 router.register(r'diet-assignments', DietAssignmentViewSet, basename='diet-assignment')
 router.register(r'member-queries', MemberQueryViewSet, basename='member-query')
 router.register(r'member-attendance', MemberAttendanceViewSet, basename='member-attendance')
+router.register(r'ledger', AccountLedgerViewSet, basename='ledger')
+router.register(r'staff-attendance', StaffAttendanceViewSet, basename='staff-attendance')
+router.register(r'biometric-sync-logs', BiometricSyncLogViewSet, basename='biometric-sync-log')
+router.register(r'attendance-corrections', AttendanceCorrectionViewSet, basename='attendance-correction')
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),

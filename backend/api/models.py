@@ -56,6 +56,15 @@ class User(models.Model):
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, db_column='role_id', related_name='users')
     password = models.CharField(max_length=255) # plaintext storage exactly as entered
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    address = models.TextField(blank=True, null=True)
+    profile_picture = models.TextField(blank=True, null=True)
+    qualification = models.CharField(max_length=255, blank=True, null=True)
+    previous_experience = models.TextField(blank=True, null=True)
+    certifications = models.TextField(blank=True, null=True)
+    specializations = models.TextField(blank=True, null=True)
+    employment_type = models.CharField(max_length=50, blank=True, null=True)
+    aadhar_number = models.CharField(max_length=20, blank=True, null=True)
+    date_of_birth = models.DateField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -77,6 +86,8 @@ class Member(models.Model):
     STATUS_CHOICES = (
         ('Active', 'Active'),
         ('Inactive', 'Inactive'),
+        ('Pending', 'Pending'),
+        ('Waiting', 'Waiting'),
     )
     member_code = models.CharField(max_length=50, unique=True, blank=True)
     first_name = models.CharField(max_length=100)
@@ -93,6 +104,7 @@ class Member(models.Model):
     height = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # in cm
     weight = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # in kg
     fitness_goal = models.CharField(max_length=255, null=True, blank=True) # e.g. "Muscle Gain"
+    expected_package = models.CharField(max_length=255, null=True, blank=True) # Preferred package selected by registrant
     profile_picture = models.TextField(blank=True, null=True)
     password = models.CharField(max_length=255, default='@login')
     is_first_login = models.BooleanField(default=True)
@@ -150,6 +162,7 @@ class Membership(models.Model):
     end_date = models.DateField()
     auto_renew = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    assigned_trainer = models.ForeignKey('Trainer', on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_memberships')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -382,6 +395,8 @@ class Trainer(models.Model):
     employment_type = models.CharField(max_length=50, choices=EMPLOYMENT_CHOICES, default='Full-Time')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
     leave_balance = models.IntegerField(default=12)
+    aadhar_number = models.CharField(max_length=20, blank=True, null=True)
+    date_of_birth = models.DateField(blank=True, null=True)
     password = models.CharField(max_length=255, default='@login')
     is_first_login = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -514,3 +529,112 @@ class MemberAttendance(models.Model):
 
     def __str__(self):
         return f"{self.member.first_name} - {self.date} ({self.status})"
+
+class AccountLedger(models.Model):
+    TRANSACTION_TYPE_CHOICES = (
+        ('Credit', 'Credit'),
+        ('Debit', 'Debit'),
+    )
+    invoice_number = models.CharField(max_length=50, unique=True, blank=True)
+    date = models.DateField()
+    recipient_name = models.CharField(max_length=255)
+    transaction_type = models.CharField(max_length=20, choices=TRANSACTION_TYPE_CHOICES)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    opening_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    closing_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    payment_handler = models.CharField(max_length=150)
+    remarks = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'account_ledger'
+
+    def save(self, *args, **kwargs):
+        if not self.id:  # Only on creation
+            from decimal import Decimal
+            self.amount = Decimal(str(self.amount))
+            latest = AccountLedger.objects.order_by('-id').first()
+            self.opening_balance = latest.closing_balance if latest else Decimal("0.00")
+            if self.transaction_type == 'Credit':
+                self.closing_balance = self.opening_balance + self.amount
+            else:
+                self.closing_balance = self.opening_balance - self.amount
+        
+        if not self.invoice_number:
+            super().save(*args, **kwargs)
+            self.invoice_number = f"MUFI-TXN-{self.id:05d}"
+            super().save(update_fields=['invoice_number'])
+        else:
+            super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.invoice_number} - {self.transaction_type} ({self.amount})"
+
+class StaffAttendance(models.Model):
+    STATUS_CHOICES = (
+        ('Present', 'Present'),
+        ('Absent', 'Absent'),
+        ('Late Arrival', 'Late Arrival'),
+        ('Early Departure', 'Early Departure'),
+    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='attendances')
+    date = models.DateField()
+    check_in = models.TimeField(null=True, blank=True)
+    check_out = models.TimeField(null=True, blank=True)
+    working_hours = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Present')
+    biometric_log = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'staff_attendance'
+        unique_together = ('user', 'date')
+
+    def __str__(self):
+        return f"Staff {self.user.username} - {self.date} ({self.status})"
+
+class AttendanceCorrection(models.Model):
+    ATTENDANCE_TYPE_CHOICES = (
+        ('Member', 'Member'),
+        ('Trainer', 'Trainer'),
+        ('Staff', 'Staff'),
+    )
+    CORRECTION_STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('Approved', 'Approved'),
+        ('Rejected', 'Rejected'),
+    )
+    attendance_type = models.CharField(max_length=20, choices=ATTENDANCE_TYPE_CHOICES)
+    record_id = models.IntegerField(null=True, blank=True)  # ID of existing record if updating
+    entity_id = models.IntegerField()  # ID of Member / Trainer / User
+    date = models.DateField()
+    check_in = models.TimeField(null=True, blank=True)
+    check_out = models.TimeField(null=True, blank=True)
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=CORRECTION_STATUS_CHOICES, default='Pending')
+    created_by = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'attendance_corrections'
+
+    def __str__(self):
+        return f"Correction ({self.attendance_type}) for ID {self.entity_id} on {self.date} ({self.status})"
+
+class BiometricSyncLog(models.Model):
+    SYNC_STATUS_CHOICES = (
+        ('Success', 'Success'),
+        ('Failed', 'Failed'),
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+    records_synced = models.IntegerField(default=0)
+    status = models.CharField(max_length=20, choices=SYNC_STATUS_CHOICES, default='Success')
+    error_message = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'biometric_sync_logs'
+
+    def __str__(self):
+        return f"Sync Log {self.timestamp} - {self.status} ({self.records_synced} synced)"
