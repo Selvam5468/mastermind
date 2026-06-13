@@ -286,40 +286,28 @@ export default function Navbar() {
 
         {/* Brand Group */}
         <Link href="/dashboard" className="flex items-center gap-3 group">
-          <div className="w-9 h-9 rounded-full border border-red-500/80 shadow-[0_0_15px_rgba(255,0,60,0.3)] flex items-center justify-center bg-black transition-all duration-300 group-hover:border-red-500 group-hover:shadow-[0_0_20px_rgba(255,0,60,0.5)]">
-            <Dumbbell className="w-4.5 h-4.5 text-red-500 animate-pulse" />
+          <div className="relative w-10 h-10 rounded-full border border-red-500/80 shadow-[0_0_15px_rgba(255,0,60,0.4)] flex items-center justify-center bg-black transition-all duration-500 group-hover:border-red-400 group-hover:shadow-[0_0_25px_rgba(255,0,60,0.6)] group-hover:-translate-y-0.5 overflow-hidden">
+            <div className="absolute inset-0 bg-red-500/10 rounded-full animate-ping opacity-20 z-0"></div>
+            <img 
+              src="/Logo.png" 
+              alt="MU-FI Logo" 
+              className="w-full h-full object-cover rounded-full transition-all duration-500 group-hover:scale-110 group-hover:rotate-6 relative z-10" 
+            />
           </div>
-          <div>
-            <span className="font-black text-lg tracking-[0.25em] metallic-text uppercase group-hover:opacity-90">MU-FI</span>
-            <span className="text-[8px] text-zinc-500 block tracking-[0.3em] font-semibold mt-0.5">MUSCLE FITNESS</span>
+          <div className="flex flex-col justify-center">
+            <span className="font-black text-xl tracking-[0.25em] bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-red-300 uppercase transition-all duration-500 group-hover:tracking-[0.3em]">
+              MU-FI
+            </span>
+            <span className="text-[8px] text-zinc-500 block tracking-[0.3em] font-semibold mt-0.5 transition-colors duration-500 group-hover:text-red-400">
+              MUSCLE FITNESS
+            </span>
           </div>
         </Link>
 
         {/* System controls & Avatar profile card */}
         <div className="flex items-center gap-4">
 
-          {/* Tabler Code button */}
-          <a
-            href="#"
-            className="hidden md:flex items-center gap-2 border border-zinc-800 hover:border-zinc-700 bg-zinc-900/50 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 rounded px-3 py-1.5 text-xs font-medium uppercase tracking-wider transition-all"
-          >
-            <Code className="w-3.5 h-3.5" />
-            <span>Source code</span>
-          </a>
 
-          {/* Tabler Sponsor button */}
-          <a
-            href="#"
-            className="hidden md:flex items-center gap-2 border border-red-950 bg-red-950/20 hover:bg-red-950/40 text-red-500 hover:text-red-400 rounded px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-all"
-          >
-            <Heart className="w-3.5 h-3.5 fill-red-500" />
-            <span>Sponsor</span>
-          </a>
-
-          {/* Theme Switcher Toggle (Simulated Tabler action) */}
-          <button className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 p-2 rounded transition-colors cursor-pointer">
-            <Moon className="w-[18px] h-[18px]" />
-          </button>
 
           {/* Notification Indicator Bell with Red alert dot */}
           <button className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 p-2 rounded transition-colors relative cursor-pointer">
