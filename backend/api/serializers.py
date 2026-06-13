@@ -5,7 +5,10 @@ from .models import (
     Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
     FoodItem, DietMasterItem, DietAssignment,
     MemberQuery, MemberAttendance, AccountLedger,
-    StaffAttendance, AttendanceCorrection, BiometricSyncLog
+    StaffAttendance, AttendanceCorrection, BiometricSyncLog,
+    WorkoutCategory, ExerciseLibrary, WorkoutPlan, WorkoutSchedule, 
+    WorkoutScheduleExercise, MemberWorkoutAssignment, WorkoutSession, WorkoutSessionLog,
+    PersonalRecord, MemberBodyMeasurement
 )
 
 class RolePermissionSerializer(serializers.ModelSerializer):
@@ -361,4 +364,105 @@ class BiometricSyncLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = BiometricSyncLog
         fields = '__all__'
+
+# ---------------------------------------------------------
+# WORKOUT MODULE SERIALIZERS
+# ---------------------------------------------------------
+
+class WorkoutCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WorkoutCategory
+        fields = '__all__'
+
+class ExerciseLibrarySerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+
+    class Meta:
+        model = ExerciseLibrary
+        fields = '__all__'
+
+class WorkoutScheduleExerciseSerializer(serializers.ModelSerializer):
+    exercise_name = serializers.CharField(source='exercise.name', read_only=True)
+    target_muscle = serializers.CharField(source='exercise.target_muscle', read_only=True)
+
+    class Meta:
+        model = WorkoutScheduleExercise
+        fields = '__all__'
+
+class WorkoutScheduleSerializer(serializers.ModelSerializer):
+    exercises = WorkoutScheduleExerciseSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = WorkoutSchedule
+        fields = '__all__'
+
+class WorkoutPlanSerializer(serializers.ModelSerializer):
+    schedules = WorkoutScheduleSerializer(many=True, read_only=True)
+    created_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WorkoutPlan
+        fields = '__all__'
+
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            return f"{obj.created_by.first_name} {obj.created_by.last_name}"
+        return "Admin"
+
+class MemberWorkoutAssignmentSerializer(serializers.ModelSerializer):
+    plan_name = serializers.CharField(source='plan.name', read_only=True)
+    member_name = serializers.SerializerMethodField()
+    assigned_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MemberWorkoutAssignment
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        return f"{obj.member.first_name} {obj.member.last_name}"
+
+    def get_assigned_by_name(self, obj):
+        if obj.assigned_by:
+            return f"{obj.assigned_by.first_name} {obj.assigned_by.last_name}"
+        return "Admin"
+
+class WorkoutSessionLogSerializer(serializers.ModelSerializer):
+    exercise_name = serializers.CharField(source='exercise.name', read_only=True)
+
+    class Meta:
+        model = WorkoutSessionLog
+        fields = '__all__'
+
+class WorkoutSessionSerializer(serializers.ModelSerializer):
+    logs = WorkoutSessionLogSerializer(many=True, read_only=True)
+    member_name = serializers.SerializerMethodField()
+    schedule_title = serializers.CharField(source='schedule.title', read_only=True)
+
+    class Meta:
+        model = WorkoutSession
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        return f"{obj.member.first_name} {obj.member.last_name}"
+
+class PersonalRecordSerializer(serializers.ModelSerializer):
+    exercise_name = serializers.CharField(source='exercise.name', read_only=True)
+    member_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PersonalRecord
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        return f"{obj.member.first_name} {obj.member.last_name}"
+
+class MemberBodyMeasurementSerializer(serializers.ModelSerializer):
+    member_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MemberBodyMeasurement
+        fields = '__all__'
+
+    def get_member_name(self, obj):
+        return f"{obj.member.first_name} {obj.member.last_name}"
 

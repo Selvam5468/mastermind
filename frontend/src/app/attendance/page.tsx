@@ -25,6 +25,7 @@ export default function AttendanceDashboard() {
   const [lastSyncTime, setLastSyncTime] = useState<string>("Never");
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [presentLogs, setPresentLogs] = useState<any[]>([]);
 
   // Toast notifications
   const [toastShow, setToastShow] = useState(false);
@@ -86,6 +87,13 @@ export default function AttendanceDashboard() {
           setSyncStatus(lastLog.status === "Success" ? "Connected" : "Sync Error");
         }
       }
+
+      // 6. Fetch Raw Logs for Today's Present Users List
+      const logsRes = await fetch(`http://127.0.0.1:8000/api/biometric-raw-logs/?date=${todayStr}`);
+      if (logsRes.ok) {
+        const logsData = await logsRes.json();
+        setPresentLogs(logsData);
+      }
     } catch (e) {
       console.warn("Backend offline, utilizing mock dashboard statistics.");
       // Fallback statistics
@@ -96,6 +104,7 @@ export default function AttendanceDashboard() {
       setPendingCorrections(2);
       setLastSyncTime("09:45 AM");
       setSyncStatus("Connected");
+      setPresentLogs([]);
     } finally {
       setLoading(false);
     }
@@ -103,6 +112,10 @@ export default function AttendanceDashboard() {
 
   useEffect(() => {
     fetchData();
+    const interval = setInterval(() => {
+      fetchData();
+    }, 5000); // Poll every 5 seconds
+    return () => clearInterval(interval);
   }, []);
 
   const handleTriggerSync = async () => {
@@ -305,60 +318,89 @@ export default function AttendanceDashboard() {
             </div>
           </div>
 
-          {/* Analytics Chart Container */}
-          <div className="lg:col-span-2 glassmorphism rounded-2xl p-6 flex flex-col justify-between min-h-[300px]">
+          {/* Today's Present List */}
+          <div className="lg:col-span-2 glassmorphism rounded-2xl p-6 flex flex-col min-h-[300px]">
             <div className="flex justify-between items-center mb-6">
               <div>
-                <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">ATTENDANCE PATTERNS</span>
+                <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">REAL-TIME FEED</span>
                 <h3 className="text-sm font-black uppercase text-[#0F172A] tracking-wider mt-0.5">
-                  WEEKLY DAILY CHECK-INS TREND
+                  TODAY'S PRESENT MEMBERS & TRAINERS
                 </h3>
               </div>
               <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 border border-emerald-200">
-                <TrendingUp className="w-3 h-3" />
-                <span>+12.4% ARRIVALS</span>
+                <Users className="w-3 h-3" />
+                <span>{presentLogs.length} PRESENT</span>
               </span>
             </div>
 
-            {/* Gorgeous custom SVG line chart of weekly attendance */}
-            <div className="flex-grow w-full h-40 relative flex items-end">
-              <svg className="w-full h-full text-red-500" viewBox="0 0 600 120" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="chartGlow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="rgb(239, 68, 68)" stopOpacity="0.15" />
-                    <stop offset="100%" stopColor="rgb(239, 68, 68)" stopOpacity="0.0" />
-                  </linearGradient>
-                </defs>
-                {/* Area under curve */}
-                <path 
-                  d="M 0 100 Q 100 60, 200 85 T 400 30 T 600 10 L 600 120 L 0 120 Z" 
-                  fill="url(#chartGlow)" 
-                />
-                {/* Curved chart line */}
-                <path 
-                  d="M 0 100 Q 100 60, 200 85 T 400 30 T 600 10" 
-                  fill="none" 
-                  stroke="currentColor" 
-                  strokeWidth="3.5" 
-                  strokeLinecap="round"
-                />
-                
-                {/* Visual points */}
-                <circle cx="200" cy="85" r="4.5" className="fill-white stroke-red-500 stroke-[3]" />
-                <circle cx="400" cy="30" r="4.5" className="fill-white stroke-red-500 stroke-[3]" />
-                <circle cx="600" cy="10" r="4.5" className="fill-white stroke-red-500 stroke-[3]" />
-              </svg>
-            </div>
+            <div className="flex-grow overflow-y-auto pr-2 space-y-3 max-h-[400px] scrollbar-thin scrollbar-thumb-zinc-200 scrollbar-track-transparent">
+              {presentLogs.length === 0 ? (
+                <div className="text-center py-12">
+                  <Fingerprint className="w-8 h-8 text-zinc-300 mx-auto mb-3" />
+                  <p className="text-xs text-[#64748B] uppercase tracking-wider font-bold">No one has checked in today yet.</p>
+                </div>
+              ) : (
+                presentLogs.map((log) => (
+                  <div key={log.id} className="bg-white border border-zinc-100 p-4 rounded-xl flex items-center justify-between gap-4 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-4">
+                      {log.photo ? (
+                        <img src={log.photo} alt={log.name} className="w-10 h-10 rounded-full object-cover border-2 border-zinc-100" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-zinc-100 flex items-center justify-center border-2 border-zinc-100">
+                          <UserCheck className="w-5 h-5 text-zinc-400" />
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-[#0F172A] uppercase">{log.name}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider ${
+                            log.role === 'Trainer' ? 'bg-amber-50 text-amber-600' :
+                            log.role === 'Staff' ? 'bg-blue-50 text-blue-600' :
+                            'bg-red-50 text-red-600'
+                          }`}>
+                            {log.role}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-[#64748B] font-bold tracking-wide mt-0.5 flex gap-3">
+                          <span>IN: {log.check_in || '--'}</span>
+                          {log.check_out && <span>OUT: {log.check_out}</span>}
+                        </div>
+                      </div>
+                    </div>
 
-            {/* Chart X labels */}
-            <div className="flex justify-between items-center text-[9px] text-[#64748B] font-bold uppercase tracking-widest pt-4 border-t border-zinc-200/50 mt-4 select-none">
-              <span>MON</span>
-              <span>TUE</span>
-              <span>WED</span>
-              <span>THU</span>
-              <span>FRI</span>
-              <span>SAT</span>
-              <span>SUN (TODAY)</span>
+                    {/* Member Expiry & Due info */}
+                    {log.role === 'Member' && (
+                      <div className="flex items-center gap-4 text-right">
+                        {log.expiry_date ? (
+                          <div className="hidden sm:block">
+                            <span className="block text-[9px] text-[#64748B] font-bold tracking-widest uppercase">Expires On</span>
+                            <span className={`text-xs font-black ${
+                              log.days_to_go !== null && log.days_to_go < 0 ? 'text-red-500' :
+                              log.days_to_go !== null && log.days_to_go <= 7 ? 'text-amber-500' : 'text-[#0F172A]'
+                            }`}>
+                              {log.expiry_date} 
+                              {log.days_to_go !== null && log.days_to_go >= 0 && <span className="text-[9px] font-bold ml-1 tracking-wider opacity-70">({log.days_to_go}D LEFT)</span>}
+                              {log.days_to_go !== null && log.days_to_go < 0 && <span className="text-[9px] font-bold ml-1 tracking-wider opacity-70">(OVERDUE)</span>}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="hidden sm:block">
+                            <span className="block text-[9px] text-[#64748B] font-bold tracking-widest uppercase">Membership</span>
+                            <span className="text-xs font-black text-red-500">NO ACTIVE PLAN</span>
+                          </div>
+                        )}
+                        
+                        {(log.pending_dues ?? 0) > 0 && (
+                          <div className="bg-red-50 px-3 py-1.5 rounded-lg border border-red-100">
+                            <span className="block text-[8px] text-red-500 font-bold tracking-widest uppercase">Pending Dues</span>
+                            <span className="text-xs font-black text-red-600">₹{log.pending_dues.toFixed(2)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

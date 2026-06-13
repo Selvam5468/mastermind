@@ -126,3 +126,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Hikvision Biometric Device Integration
+BIOMETRIC_DEVICE_IP = '192.168.2.213'
+BIOMETRIC_DEVICE_PORT = 80
+BIOMETRIC_DEVICE_USERNAME = 'admin'
+BIOMETRIC_DEVICE_PASSWORD = 'Musele@2026'
+

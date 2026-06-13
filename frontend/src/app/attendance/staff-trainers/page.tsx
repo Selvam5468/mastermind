@@ -31,6 +31,7 @@ interface Trainer {
   mobile_number: string;
   profile_picture?: string | null;
   status: string;
+  biometric_id?: string | null;
 }
 
 interface StaffUser {
@@ -41,6 +42,7 @@ interface StaffUser {
   mobile_number: string;
   profile_picture?: string | null;
   status: string;
+  biometric_id?: string | null;
 }
 
 export default function StaffTrainerAttendancePage() {
@@ -188,6 +190,10 @@ export default function StaffTrainerAttendancePage() {
 
   useEffect(() => {
     fetchData();
+    const interval = setInterval(() => {
+      fetchData();
+    }, 5000); // Poll every 5 seconds
+    return () => clearInterval(interval);
   }, []);
 
   const handleDirectCheckIn = async (type: "Trainer" | "Staff", entityId: number) => {
@@ -470,7 +476,8 @@ export default function StaffTrainerAttendancePage() {
         type: "Trainer",
         name: `${t.first_name} ${t.last_name}`,
         phone: t.mobile_number || "",
-        profile_picture: t.profile_picture || null
+        profile_picture: t.profile_picture || null,
+        biometric_id: t.biometric_id || null
       });
     });
     staffList.forEach(s => {
@@ -480,7 +487,8 @@ export default function StaffTrainerAttendancePage() {
         type: "Staff",
         name: `${s.first_name} ${s.last_name}`,
         phone: s.mobile_number || "",
-        profile_picture: s.profile_picture || null
+        profile_picture: s.profile_picture || null,
+        biometric_id: s.biometric_id || null
       });
     });
     return profiles;
@@ -606,6 +614,7 @@ export default function StaffTrainerAttendancePage() {
                 <thead>
                   <tr className="border-b border-zinc-200 bg-zinc-50 text-[#64748B] uppercase tracking-widest text-[9px] font-black select-none">
                     <th className="py-4 px-6">ROLE</th>
+                    <th className="py-4 px-6">BIO ID</th>
                     <th className="py-4 px-6 w-[80px] text-center">PROFILE</th>
                     <th className="py-4 px-6">NAME</th>
                     <th className="py-4 px-6">PHONE</th>
@@ -631,6 +640,9 @@ export default function StaffTrainerAttendancePage() {
                             }`}>
                             {p.type}
                           </span>
+                        </td>
+                        <td className="py-4.5 px-6 font-mono font-bold text-zinc-600 tracking-wider">
+                          {p.biometric_id || "—"}
                         </td>
                         <td className="py-4.5 px-6">
                           <div className="flex justify-center">

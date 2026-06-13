@@ -33,9 +33,19 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   
   // Dynamic stats loaded from backend SQLite tables
-  const [memberCount, setMemberCount] = useState(1482);
-  const [userCount, setUserCount] = useState(4);
-  const [roleCount, setRoleCount] = useState(2);
+  const [totalMembers, setTotalMembers] = useState(0);
+  const [activeMembers, setActiveMembers] = useState(0);
+  const [activeTrainers, setActiveTrainers] = useState(0);
+
+  const [todayCollection, setTodayCollection] = useState(0);
+  const [monthCollection, setMonthCollection] = useState(0);
+  const [totalEarned, setTotalEarned] = useState(0);
+  const [outstandingDue, setOutstandingDue] = useState(0);
+
+  // For Chart
+  const [enrollmentData, setEnrollmentData] = useState<any[]>([]);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [availableYears, setAvailableYears] = useState<number[]>([new Date().getFullYear()]);
 
   useEffect(() => {
     const token = localStorage.getItem("mufi_access_token");
@@ -50,27 +60,72 @@ export default function DashboardPage() {
         const memberRes = await fetch("http://127.0.0.1:8000/api/members/");
         if (memberRes.ok) {
           const members = await memberRes.json();
-          if (members.length > 0) {
-            setMemberCount(members.length);
-          }
+          setTotalMembers(members.length);
+          setActiveMembers(members.filter((m: any) => m.status === 'Active').length);
+          
+          // Process enrollment dates
+          const years = new Set<number>([new Date().getFullYear()]);
+          members.forEach((m: any) => {
+            const date = new Date(m.joining_date || m.created_at);
+            if (!isNaN(date.getTime())) {
+              years.add(date.getFullYear());
+            }
+          });
+          setAvailableYears(Array.from(years).sort((a, b) => b - a));
+          setEnrollmentData(members);
         }
 
-        // Fetch user counts
-        const userRes = await fetch("http://127.0.0.1:8000/api/users/");
-        if (userRes.ok) {
-          const users = await userRes.json();
-          if (users.length > 0) {
-            setUserCount(users.length);
-          }
+        // Fetch active trainers
+        const trainerRes = await fetch("http://127.0.0.1:8000/api/trainers/");
+        if (trainerRes.ok) {
+          const trainers = await trainerRes.json();
+          const realTrainers = trainers.filter((t: any) => t.first_name !== "ALL" && t.status === 'Active');
+          setActiveTrainers(realTrainers.length);
         }
 
-        // Fetch role counts
-        const roleRes = await fetch("http://127.0.0.1:8000/api/roles/");
-        if (roleRes.ok) {
-          const roles = await roleRes.json();
-          if (roles.length > 0) {
-            setRoleCount(roles.length);
-          }
+        // Fetch ledger for collections
+        const ledgerRes = await fetch("http://127.0.0.1:8000/api/ledger/");
+        if (ledgerRes.ok) {
+          const ledger = await ledgerRes.json();
+          const todayStr = new Date().toISOString().split('T')[0];
+          const currentMonth = new Date().getMonth();
+          const currentYear = new Date().getFullYear();
+          
+          let todaySum = 0;
+          let monthSum = 0;
+          let totalSum = 0;
+
+          ledger.forEach((txn: any) => {
+            if (txn.transaction_type === 'Credit') {
+              const amt = parseFloat(txn.amount);
+              totalSum += amt;
+              
+              const txnDate = new Date(txn.date);
+              if (txn.date === todayStr) {
+                todaySum += amt;
+              }
+              if (txnDate.getMonth() === currentMonth && txnDate.getFullYear() === currentYear) {
+                monthSum += amt;
+              }
+            }
+          });
+
+          setTodayCollection(todaySum);
+          setMonthCollection(monthSum);
+          setTotalEarned(totalSum);
+        }
+
+        // Fetch dues
+        const duesRes = await fetch("http://127.0.0.1:8000/api/dues/");
+        if (duesRes.ok) {
+          const dues = await duesRes.json();
+          let outSum = 0;
+          dues.forEach((d: any) => {
+            if (d.status === 'Pending' || d.status === 'Overdue') {
+              outSum += (parseFloat(d.amount_due) - parseFloat(d.amount_paid));
+            }
+          });
+          setOutstandingDue(outSum);
         }
 
       } catch (err) {
@@ -86,6 +141,16 @@ export default function DashboardPage() {
   if (loading) {
     return <GymLoader message="SYNCING MASTER MATRIX" />;
   }
+
+  const monthlyCounts = Array(12).fill(0);
+  enrollmentData.forEach((m: any) => {
+    const date = new Date(m.joining_date || m.created_at);
+    if (date.getFullYear() === selectedYear) {
+      monthlyCounts[date.getMonth()] += 1;
+    }
+  });
+  const maxMonthlyCount = Math.max(...monthlyCounts, 10);
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   return (
     <div className="min-h-screen bg-zinc-950 auth-theme text-white font-sans flex flex-col relative overflow-x-hidden">
@@ -119,146 +184,171 @@ export default function DashboardPage() {
         </motion.section>
 
         {/* 1. Complete Gym-branded Overview Summary Cards Grid */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-5">
           
-          {/* Card 1: Active Members (Dumbbell/Muscle Gym Icon) */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.6 }}
             className="glassmorphism rounded-xl p-5 relative group overflow-hidden"
           >
-            <div className="absolute top-0 right-0 w-20 h-20 bg-red-600/5 rounded-full blur-xl group-hover:bg-red-600/10 transition-colors" />
+            <div className="absolute top-0 right-0 w-20 h-20 bg-zinc-600/10 rounded-full blur-xl transition-colors" />
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[9px] text-zinc-400 tracking-wider font-semibold uppercase">ACTIVE ATHLETES</span>
-              <MuscleIcon className="w-5 h-5 text-red-500/80 animate-pulse" />
+              <span className="text-[9px] text-zinc-400 tracking-wider font-semibold uppercase">TOTAL ENROLLED</span>
+              <Users className="w-5 h-5 text-zinc-500" />
             </div>
-            <div className="text-2xl font-black text-white tracking-wider">{memberCount}</div>
-            <div className="text-[9px] text-emerald-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              +14% MONTHLY
+            <div className="text-2xl font-black text-white tracking-wider">{totalMembers}</div>
+            <div className="text-[9px] text-zinc-500 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              ALL TIME MEMBERS
             </div>
           </motion.div>
 
-          {/* Card 2: Today's Attendance (Activity Gym Icon) */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.6 }}
-            className="glassmorphism rounded-xl p-5 relative group overflow-hidden"
+            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-red-500/20"
           >
-            <div className="absolute top-0 right-0 w-20 h-20 bg-red-600/5 rounded-full blur-xl group-hover:bg-red-600/10 transition-colors" />
+            <div className="absolute top-0 right-0 w-20 h-20 bg-red-600/10 rounded-full blur-xl group-hover:bg-red-600/20 transition-colors" />
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[9px] text-zinc-400 tracking-wider font-semibold uppercase">TODAY CHECK-INS</span>
-              <Flame className="w-5 h-5 text-amber-500/80" />
+              <span className="text-[9px] text-red-500 tracking-wider font-semibold uppercase">ACTIVE MEMBERS</span>
+              <MuscleIcon className="w-5 h-5 text-red-500/80 animate-pulse" />
             </div>
-            <div className="text-2xl font-black text-white tracking-wider">342</div>
-            <div className="text-[9px] text-amber-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-              PEAK ATTENDANCE
+            <div className="text-2xl font-black text-white tracking-wider">{activeMembers}</div>
+            <div className="text-[9px] text-red-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              CURRENTLY ACTIVE
             </div>
           </motion.div>
 
-          {/* Card 3: New Members Count (Muscle/Users Gym Icon) */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.6 }}
             className="glassmorphism rounded-xl p-5 relative group overflow-hidden"
           >
-            <div className="absolute top-0 right-0 w-20 h-20 bg-red-600/5 rounded-full blur-xl group-hover:bg-red-600/10 transition-colors" />
+            <div className="absolute top-0 right-0 w-20 h-20 bg-amber-500/10 rounded-full blur-xl group-hover:bg-amber-500/20 transition-colors" />
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[9px] text-zinc-400 tracking-wider font-semibold uppercase">NEW INGESTIONS</span>
-              <Users className="w-5 h-5 text-zinc-400" />
+              <span className="text-[9px] text-amber-500 tracking-wider font-semibold uppercase">ACTIVE TRAINERS</span>
+              <Award className="w-5 h-5 text-amber-500" />
             </div>
-            <div className="text-2xl font-black text-white tracking-wider">84</div>
-            <div className="text-[9px] text-zinc-500 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-              REGISTRATION WEEKLY
+            <div className="text-2xl font-black text-white tracking-wider">{activeTrainers}</div>
+            <div className="text-[9px] text-amber-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              COACHING STAFF
             </div>
           </motion.div>
 
-          {/* Card 4: Membership Expiry Count (Shield Alert Gym Icon) */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.6 }}
-            className="glassmorphism rounded-xl p-5 relative group overflow-hidden"
+            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-red-500/20"
           >
-            <div className="absolute top-0 right-0 w-20 h-20 bg-red-600/5 rounded-full blur-xl group-hover:bg-red-600/10 transition-colors" />
+            <div className="absolute top-0 right-0 w-20 h-20 bg-red-600/10 rounded-full blur-xl group-hover:bg-red-600/20 transition-colors" />
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[9px] text-zinc-400 tracking-wider font-semibold uppercase">LAPSE EXPIRIES</span>
+              <span className="text-[9px] text-red-500 tracking-wider font-semibold uppercase">OUTSTANDING DUE</span>
               <ShieldAlert className="w-5 h-5 text-red-500/80 animate-bounce" />
             </div>
-            <div className="text-2xl font-black text-white tracking-wider">12</div>
-            <div className="text-[9px] text-red-500 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-              CLEARANCES EXPIRING
+            <div className="text-2xl font-black text-white tracking-wider">₹{outstandingDue.toLocaleString()}</div>
+            <div className="text-[9px] text-red-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              PENDING PAYMENTS
             </div>
           </motion.div>
+        </section>
 
-          {/* Card 5: Revenue Summary (Dollar Sign Premium Icon) */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5, duration: 0.6 }}
-            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-amber-500/20"
+            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-emerald-500/20"
           >
-            <div className="absolute top-0 right-0 w-20 h-20 bg-amber-500/5 rounded-full blur-xl group-hover:bg-amber-500/10 transition-colors" />
+            <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/10 rounded-full blur-xl group-hover:bg-emerald-500/20 transition-colors" />
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[9px] text-amber-500 tracking-wider font-bold uppercase">REVENUE TOTALS</span>
-              <DollarSign className="w-5 h-5 text-amber-500/80" />
+              <span className="text-[9px] text-emerald-500 tracking-wider font-bold uppercase">TODAY COLLECTION</span>
+              <DollarSign className="w-5 h-5 text-emerald-500/80" />
             </div>
-            <div className="text-2xl font-black text-amber-500 tracking-wider">₹48,250</div>
+            <div className="text-2xl font-black text-emerald-500 tracking-wider">₹{todayCollection.toLocaleString()}</div>
             <div className="text-[9px] text-emerald-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              +8.3% EST TARGETS
+              TODAY'S INFLOW
             </div>
           </motion.div>
 
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.6 }}
+            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-emerald-500/20"
+          >
+            <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/10 rounded-full blur-xl group-hover:bg-emerald-500/20 transition-colors" />
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[9px] text-emerald-500 tracking-wider font-bold uppercase">THIS MONTH COLLECTION</span>
+              <DollarSign className="w-5 h-5 text-emerald-500/80" />
+            </div>
+            <div className="text-2xl font-black text-emerald-500 tracking-wider">₹{monthCollection.toLocaleString()}</div>
+            <div className="text-[9px] text-emerald-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              MONTH'S INFLOW
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7, duration: 0.6 }}
+            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-blue-500/20"
+          >
+            <div className="absolute top-0 right-0 w-20 h-20 bg-blue-500/10 rounded-full blur-xl group-hover:bg-blue-500/20 transition-colors" />
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[9px] text-blue-500 tracking-wider font-bold uppercase">TOTAL EARNED</span>
+              <DollarSign className="w-5 h-5 text-blue-500/80" />
+            </div>
+            <div className="text-2xl font-black text-blue-500 tracking-wider">₹{totalEarned.toLocaleString()}</div>
+            <div className="text-[9px] text-blue-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              LIFETIME REVENUE
+            </div>
+          </motion.div>
         </section>
 
         {/* 2. Recent Activities & Quick Actions console row */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          {/* Recent Activities (Dashboard Log stream) */}
+          {/* Month Wise Enrolled Members Box */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.6, duration: 0.8 }}
             className="glassmorphism rounded-xl p-6 lg:col-span-2 flex flex-col"
           >
-            <div className="flex items-center gap-2 mb-4 border-b border-zinc-900 pb-3">
-              <Activity className="w-4 h-4 text-red-500 animate-pulse" />
-              <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-300">RECENT GYM OPERATIONS ACTIVITY</h3>
+            <div className="flex items-center justify-between mb-6 border-b border-zinc-900 pb-3">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-red-500" />
+                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-300">MONTH WISE ENROLLED MEMBERS</h3>
+              </div>
+              <select 
+                value={selectedYear} 
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                className="bg-zinc-900 text-white text-xs border border-zinc-800 rounded px-2 py-1 outline-none"
+              >
+                {availableYears.map(y => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
             </div>
             
-            <div className="bg-black/50 border border-zinc-900 rounded-lg p-4 font-mono text-[10px] text-zinc-400 space-y-3 flex-grow min-h-[200px] shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] select-all leading-normal">
-              <div className="flex justify-between border-b border-zinc-950 pb-1.5">
-                <span className="text-emerald-500 font-bold">[ATTENDANCE ENTRY]</span>
-                <span className="text-zinc-600">Bruce Wayne signed in at gate #01</span>
-                <span className="text-zinc-700">19:20:01</span>
-              </div>
-              <div className="flex justify-between border-b border-zinc-950 pb-1.5">
-                <span className="text-red-500 font-bold">[DATABASE INGEST]</span>
-                <span className="text-zinc-600">New athlete record MUFI-MEM-0002 Diana Prince committed</span>
-                <span className="text-zinc-700">18:45:12</span>
-              </div>
-              <div className="flex justify-between border-b border-zinc-950 pb-1.5">
-                <span className="text-amber-500 font-bold">[SECURITY ROLE]</span>
-                <span className="text-zinc-600">Role "Desk Receptionist" matrix updated in database</span>
-                <span className="text-zinc-700">16:30:22</span>
-              </div>
-              <div className="flex justify-between border-b border-zinc-950 pb-1.5">
-                <span className="text-red-500 font-bold">[IDENTITY CLEAR]</span>
-                <span className="text-zinc-600">User recept1 assigned to receptionist matrix</span>
-                <span className="text-zinc-700">15:10:00</span>
-              </div>
-              <div className="flex justify-between pb-0">
-                <span className="text-zinc-600 font-bold">[SYSTEM START]</span>
-                <span className="text-zinc-600">CORS handshakes completed for origin localhost:5001</span>
-                <span className="text-zinc-700">09:30:00</span>
-              </div>
+            <div className="flex-grow min-h-[250px] flex items-end gap-2 justify-between pt-4">
+              {monthlyCounts.map((count, index) => (
+                <div key={index} className="flex flex-col items-center flex-1 group">
+                  <span className="text-[10px] text-zinc-400 font-bold mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {count}
+                  </span>
+                  <div className="w-full max-w-[40px] bg-zinc-800 rounded-t-sm relative group-hover:bg-red-500/20 transition-colors flex items-end justify-center h-48">
+                    <div 
+                      className="w-full bg-red-600 rounded-t-sm transition-all duration-500" 
+                      style={{ height: `${maxMonthlyCount > 0 ? (count / maxMonthlyCount) * 100 : 0}%`, minHeight: count > 0 ? '4px' : '0' }}
+                    />
+                  </div>
+                  <span className="text-[9px] text-zinc-500 font-bold mt-2 uppercase">{monthNames[index]}</span>
+                </div>
+              ))}
             </div>
           </motion.div>
 

@@ -232,6 +232,45 @@ export default function Navbar() {
       ]
     },
     {
+      name: "Workout Module",
+      icon: <Dumbbell className="w-[18px] h-[18px]" />,
+      visible: true, // Visible to everyone, but sub-items depend on role
+      subItems: [
+        // For Trainers / Admins
+        {
+          name: "Workout Plans",
+          href: "/workouts/plans",
+          icon: <ClipboardList className="w-3.5 h-3.5" />,
+          visible: user?.role !== "Member" && (hasAccess("Workout Management") || true),
+        },
+        {
+          name: "Exercise Library",
+          href: "/workouts/exercises",
+          icon: <Activity className="w-3.5 h-3.5" />,
+          visible: user?.role !== "Member" && (hasAccess("Workout Management") || true),
+        },
+        {
+          name: "Plan Assignments",
+          href: "/workouts/assignments",
+          icon: <Users className="w-3.5 h-3.5" />,
+          visible: user?.role !== "Member" && (hasAccess("Workout Management") || true),
+        },
+        // For Members
+        {
+          name: "Today's Workout",
+          href: "/workouts/today",
+          icon: <Activity className="w-3.5 h-3.5" />,
+          visible: user?.role === "Member",
+        },
+        {
+          name: "My Progress",
+          href: "/workouts/progress",
+          icon: <TrendingUp className="w-3.5 h-3.5" />,
+          visible: user?.role === "Member",
+        },
+      ]
+    },
+    {
       name: "Settings",
       href: "/settings",
       icon: <Settings className="w-[18px] h-[18px]" />,

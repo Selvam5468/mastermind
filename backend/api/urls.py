@@ -6,7 +6,11 @@ from .views import (
     DietMasterViewSet, CommunicationMasterViewSet, PaymentGatewaySettingViewSet,
     TrainerViewSet, TrainerScheduleViewSet, TrainerAttendanceViewSet, TrainerLeaveViewSet,
     FoodItemViewSet, DietAssignmentViewSet, MemberQueryViewSet, MemberAttendanceViewSet, ChangePasswordView,
-    AccountLedgerViewSet, StaffAttendanceViewSet, BiometricSyncLogViewSet, AttendanceCorrectionViewSet
+    AccountLedgerViewSet, StaffAttendanceViewSet, BiometricSyncLogViewSet, AttendanceCorrectionViewSet,
+    BiometricRawLogsView,
+    WorkoutCategoryViewSet, ExerciseLibraryViewSet, WorkoutPlanViewSet, WorkoutScheduleViewSet,
+    WorkoutScheduleExerciseViewSet, MemberWorkoutAssignmentViewSet, WorkoutSessionViewSet, WorkoutSessionLogViewSet,
+    PersonalRecordViewSet, MemberBodyMeasurementViewSet
 )
 
 router = DefaultRouter()
@@ -34,9 +38,22 @@ router.register(r'staff-attendance', StaffAttendanceViewSet, basename='staff-att
 router.register(r'biometric-sync-logs', BiometricSyncLogViewSet, basename='biometric-sync-log')
 router.register(r'attendance-corrections', AttendanceCorrectionViewSet, basename='attendance-correction')
 
+# Workout Module URLs
+router.register(r'workout-categories', WorkoutCategoryViewSet, basename='workout-category')
+router.register(r'exercises', ExerciseLibraryViewSet, basename='exercise')
+router.register(r'workout-plans', WorkoutPlanViewSet, basename='workout-plan')
+router.register(r'workout-schedules', WorkoutScheduleViewSet, basename='workout-schedule')
+router.register(r'workout-schedule-exercises', WorkoutScheduleExerciseViewSet, basename='workout-schedule-exercise')
+router.register(r'workout-assignments', MemberWorkoutAssignmentViewSet, basename='workout-assignment')
+router.register(r'workout-sessions', WorkoutSessionViewSet, basename='workout-session')
+router.register(r'workout-session-logs', WorkoutSessionLogViewSet, basename='workout-session-log')
+router.register(r'personal-records', PersonalRecordViewSet, basename='personal-record')
+router.register(r'body-measurements', MemberBodyMeasurementViewSet, basename='body-measurement')
+
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),
     path('change-password/', ChangePasswordView.as_view(), name='change-password'),
+    path('biometric-raw-logs/', BiometricRawLogsView.as_view(), name='biometric-raw-logs'),
     path('', include(router.urls)),
 ]
 

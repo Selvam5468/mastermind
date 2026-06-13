@@ -65,11 +65,24 @@ class User(models.Model):
     employment_type = models.CharField(max_length=50, blank=True, null=True)
     aadhar_number = models.CharField(max_length=20, blank=True, null=True)
     date_of_birth = models.DateField(blank=True, null=True)
+    staff_code = models.CharField(max_length=50, unique=True, blank=True, null=True)
+    biometric_id = models.CharField(max_length=50, unique=True, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'users'
+
+    def save(self, *args, **kwargs):
+        if not self.staff_code or not self.biometric_id:
+            super().save(*args, **kwargs)
+            if not self.staff_code:
+                self.staff_code = f"MUFI-STF-{self.id:04d}"
+            if not self.biometric_id:
+                self.biometric_id = f"3000{self.id:04d}"
+            super().save(update_fields=['staff_code', 'biometric_id'])
+        else:
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return self.username
@@ -90,6 +103,7 @@ class Member(models.Model):
         ('Waiting', 'Waiting'),
     )
     member_code = models.CharField(max_length=50, unique=True, blank=True)
+    biometric_id = models.CharField(max_length=50, unique=True, blank=True, null=True)
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     gender = models.CharField(max_length=20, choices=GENDER_CHOICES)
@@ -115,12 +129,15 @@ class Member(models.Model):
         db_table = 'members'
 
     def save(self, *args, **kwargs):
-        # Auto-generate a beautiful MU-FI Member Code
-        if not self.member_code:
+        # Auto-generate a beautiful MU-FI Member Code and Biometric ID
+        if not self.member_code or not self.biometric_id:
             super().save(*args, **kwargs) # Save first to get an ID
-            self.member_code = f"MUFI-MEM-{self.id:04d}"
-            # Save again with code
-            super().save(update_fields=['member_code'])
+            if not self.member_code:
+                self.member_code = f"MUFI-MEM-{self.id:04d}"
+            if not self.biometric_id:
+                self.biometric_id = f"1000{self.id:04d}"
+            # Save again with codes
+            super().save(update_fields=['member_code', 'biometric_id'])
         else:
             super().save(*args, **kwargs)
 
@@ -399,11 +416,24 @@ class Trainer(models.Model):
     date_of_birth = models.DateField(blank=True, null=True)
     password = models.CharField(max_length=255, default='@login')
     is_first_login = models.BooleanField(default=True)
+    trainer_code = models.CharField(max_length=50, unique=True, blank=True, null=True)
+    biometric_id = models.CharField(max_length=50, unique=True, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'trainers'
+
+    def save(self, *args, **kwargs):
+        if not self.trainer_code or not self.biometric_id:
+            super().save(*args, **kwargs)
+            if not self.trainer_code:
+                self.trainer_code = f"MUFI-TRN-{self.id:04d}"
+            if not self.biometric_id:
+                self.biometric_id = f"2000{self.id:04d}"
+            super().save(update_fields=['trainer_code', 'biometric_id'])
+        else:
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
@@ -638,3 +668,182 @@ class BiometricSyncLog(models.Model):
 
     def __str__(self):
         return f"Sync Log {self.timestamp} - {self.status} ({self.records_synced} synced)"
+
+# ---------------------------------------------------------
+# WORKOUT MODULE MODELS
+# ---------------------------------------------------------
+
+class WorkoutCategory(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'workout_categories'
+
+    def __str__(self):
+        return self.name
+
+class ExerciseLibrary(models.Model):
+    DIFFICULTY_CHOICES = (
+        ('Beginner', 'Beginner'),
+        ('Intermediate', 'Intermediate'),
+        ('Advanced', 'Advanced'),
+    )
+    name = models.CharField(max_length=200, unique=True)
+    category = models.ForeignKey(WorkoutCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name='exercises')
+    target_muscle = models.CharField(max_length=100, blank=True, null=True)
+    equipment_required = models.CharField(max_length=100, blank=True, null=True, help_text="e.g., Barbell, Dumbbells, Bodyweight")
+    difficulty_level = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES, default='Beginner')
+    instructions = models.TextField(blank=True, null=True)
+    media_url = models.URLField(blank=True, null=True, help_text="Link to exercise video")
+    image_url = models.URLField(blank=True, null=True, help_text="Link to exercise image/thumbnail")
+    sets = models.IntegerField(default=3, help_text="Default number of sets")
+    reps = models.CharField(max_length=50, default="12", help_text="e.g., '12', '8-12'")
+    rest_time = models.CharField(max_length=50, default="60s", help_text="e.g., '60s', '2 min'")
+    weight_used = models.CharField(max_length=50, blank=True, null=True, help_text="e.g., '20kg', 'Bodyweight'")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'exercise_library'
+
+    def __str__(self):
+        return self.name
+
+class WorkoutPlan(models.Model):
+    DIFFICULTY_CHOICES = (
+        ('Beginner', 'Beginner'),
+        ('Intermediate', 'Intermediate'),
+        ('Advanced', 'Advanced'),
+    )
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    difficulty = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES, default='Beginner')
+    duration_weeks = models.IntegerField(default=4)
+    created_by = models.ForeignKey(Trainer, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_plans')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'workout_plans'
+
+    def __str__(self):
+        return self.name
+
+class WorkoutSchedule(models.Model):
+    DAY_CHOICES = (
+        ('Monday', 'Monday'),
+        ('Tuesday', 'Tuesday'),
+        ('Wednesday', 'Wednesday'),
+        ('Thursday', 'Thursday'),
+        ('Friday', 'Friday'),
+        ('Saturday', 'Saturday'),
+        ('Sunday', 'Sunday'),
+    )
+    plan = models.ForeignKey(WorkoutPlan, on_delete=models.CASCADE, related_name='schedules')
+    day_of_week = models.CharField(max_length=10, choices=DAY_CHOICES, default='Monday')
+    title = models.CharField(max_length=200, help_text="e.g., Chest + Triceps, Rest Day")
+    notes = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'workout_schedules'
+        ordering = ['plan', 'day_of_week']
+
+    def __str__(self):
+        return f"{self.plan.name} - {self.day_of_week}: {self.title}"
+
+class WorkoutScheduleExercise(models.Model):
+    schedule = models.ForeignKey(WorkoutSchedule, on_delete=models.CASCADE, related_name='exercises')
+    exercise = models.ForeignKey(ExerciseLibrary, on_delete=models.CASCADE)
+    target_sets = models.IntegerField(default=3)
+    target_reps = models.CharField(max_length=50, default="10", help_text="e.g., '10', '8-12', 'to failure'")
+    rest_time_seconds = models.IntegerField(default=60)
+    order = models.IntegerField(default=1)
+
+    class Meta:
+        db_table = 'workout_schedule_exercises'
+        ordering = ['schedule', 'order']
+
+    def __str__(self):
+        return f"{self.schedule.title} - {self.exercise.name}"
+
+class MemberWorkoutAssignment(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='workout_assignments')
+    plan = models.ForeignKey(WorkoutPlan, on_delete=models.CASCADE)
+    start_date = models.DateField()
+    end_date = models.DateField(blank=True, null=True)
+    assigned_by = models.ForeignKey(Trainer, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'member_workout_assignments'
+
+    def __str__(self):
+        return f"{self.member.first_name} - {self.plan.name}"
+
+class WorkoutSession(models.Model):
+    STATUS_CHOICES = (
+        ('Planned', 'Planned'),
+        ('In Progress', 'In Progress'),
+        ('Completed', 'Completed'),
+    )
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='workout_sessions')
+    schedule = models.ForeignKey(WorkoutSchedule, on_delete=models.SET_NULL, null=True, blank=True)
+    date = models.DateField()
+    start_time = models.TimeField(blank=True, null=True)
+    end_time = models.TimeField(blank=True, null=True)
+    duration_minutes = models.IntegerField(blank=True, null=True)
+    calories_burned = models.IntegerField(blank=True, null=True)
+    completion_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Planned')
+    notes = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'workout_sessions'
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.member.first_name} - {self.date} ({self.status})"
+
+class WorkoutSessionLog(models.Model):
+    session = models.ForeignKey(WorkoutSession, on_delete=models.CASCADE, related_name='logs')
+    exercise = models.ForeignKey(ExerciseLibrary, on_delete=models.CASCADE)
+    actual_sets = models.IntegerField(default=0)
+    actual_reps = models.CharField(max_length=50, blank=True, null=True)
+    weight_used = models.CharField(max_length=50, blank=True, null=True, help_text="e.g., '20kg', 'Bodyweight'")
+    rest_time_taken = models.IntegerField(blank=True, null=True, help_text="Rest time taken in seconds")
+    is_completed = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'workout_session_logs'
+
+    def __str__(self):
+        return f"{self.session} - {self.exercise.name}"
+
+class PersonalRecord(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='personal_records')
+    exercise = models.ForeignKey(ExerciseLibrary, on_delete=models.CASCADE)
+    record_type = models.CharField(max_length=100, help_text="e.g., 'Max Weight', 'Longest Duration', 'Max Reps'")
+    record_value = models.DecimalField(max_digits=10, decimal_places=2, help_text="The numeric value of the record")
+    achieved_on = models.DateField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'personal_records'
+        ordering = ['-achieved_on']
+
+    def __str__(self):
+        return f"{self.member.first_name} - {self.exercise.name} ({self.record_value})"
+
+class MemberBodyMeasurement(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='body_measurements')
+    date = models.DateField(auto_now_add=True)
+    weight_kg = models.DecimalField(max_digits=5, decimal_places=2)
+    body_fat_percentage = models.DecimalField(max_digits=5, decimal_places=2, blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'member_body_measurements'
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.member.first_name} - {self.date} ({self.weight_kg}kg)"
+

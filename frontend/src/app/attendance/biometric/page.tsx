@@ -1,234 +1,236 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { 
-  Activity, RefreshCw, X, AlertCircle, CheckCircle, 
-  ChevronLeft, Fingerprint, Clock, Calendar, HelpCircle
+  Activity, Search, Fingerprint, Clock, 
+  Calendar as CalendarIcon, UserCircle, RefreshCw,
+  Shield, CheckCircle2, ChevronRight, XCircle
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
-import GymToast from "@/components/GymToast";
-import GymLoader from "@/components/GymLoader";
 
-interface SyncLogRecord {
-  id: number;
-  timestamp: string;
-  records_synced: number;
-  status: "Success" | "Failed";
-  error_message: string | null;
+interface BiometricLog {
+  id: string;
+  role: "Member" | "Trainer" | "Staff";
+  name: string;
+  biometric_id: string;
+  photo: string | null;
+  check_in: string | null;
+  check_out: string | null;
+  status: string;
+  raw_log: string;
 }
 
-export default function BiometricSyncLogsPage() {
-  const router = useRouter();
-
-  const [logs, setLogs] = useState<SyncLogRecord[]>([]);
+export default function BiometricLogsPage() {
+  const [logs, setLogs] = useState<BiometricLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Toast
-  const [toastShow, setToastShow] = useState(false);
-  const [toastMessage, setToastMessage] = useState("");
-  const [toastType, setToastType] = useState<"success" | "warning" | "error">("success");
-
-  const showToast = (msg: string, type: "success" | "warning" | "error" = "success") => {
-    setToastMessage(msg);
-    setToastType(type);
-    setToastShow(true);
-  };
-
-  const fetchData = async () => {
+  const fetchLogs = async () => {
     try {
-      const res = await fetch("http://127.0.0.1:8000/api/biometric-sync-logs/");
+      setSyncing(true);
+      const res = await fetch("http://127.0.0.1:8000/api/biometric-raw-logs/");
       if (res.ok) {
         const data = await res.json();
         setLogs(data);
       }
-    } catch (e) {
-      console.warn("Backend offline, utilizing mock biometric sync logs.");
-      setLogs([
-        {
-          id: 1,
-          timestamp: new Date().toISOString(),
-          records_synced: 14,
-          status: "Success",
-          error_message: null
-        },
-        {
-          id: 2,
-          timestamp: new Date(Date.now() - 86400000).toISOString(),
-          records_synced: 18,
-          status: "Success",
-          error_message: null
-        },
-        {
-          id: 3,
-          timestamp: new Date(Date.now() - 172800000).toISOString(),
-          records_synced: 0,
-          status: "Failed",
-          error_message: "Network Timeout during socket handshake with biometric gateway terminal IP 192.168.1.15"
-        }
-      ]);
+    } catch (error) {
+      console.error("Failed to fetch biometric logs:", error);
     } finally {
       setLoading(false);
+      setTimeout(() => setSyncing(false), 500); // UI visual effect
     }
   };
 
   useEffect(() => {
-    fetchData();
+    fetchLogs();
+    
+    // Auto-refresh every 10 seconds to show real-time machine punches
+    const interval = setInterval(() => {
+      fetchLogs();
+    }, 10000);
+    
+    return () => clearInterval(interval);
   }, []);
 
-  const handleSyncLogs = async () => {
-    setSyncing(true);
-    showToast("Synchronizing active biometric logs...", "warning");
+  const filteredLogs = logs.filter(log => 
+    log.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    log.biometric_id.includes(searchTerm) ||
+    log.role.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-    setTimeout(async () => {
-      try {
-        const syncedCount = Math.floor(Math.random() * 8) + 1;
-        const res = await fetch("http://127.0.0.1:8000/api/biometric-sync-logs/", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            records_synced: syncedCount,
-            status: "Success"
-          })
-        });
-
-        if (res.ok) {
-          showToast(`Biometric database handshake complete. Synced ${syncedCount} records.`, "success");
-          fetchData();
-        } else {
-          showToast("Sync completed locally (offline simulation).", "success");
-          fetchData();
-        }
-      } catch (err) {
-        // Fallback sync simulation addition
-        const dummy: SyncLogRecord = {
-          id: Date.now(),
-          timestamp: new Date().toISOString(),
-          records_synced: Math.floor(Math.random() * 6) + 1,
-          status: "Success",
-          error_message: null
-        };
-        setLogs([dummy, ...logs]);
-        showToast("Offline: Handshake simulation success.", "success");
-      } finally {
-        setSyncing(false);
-      }
-    }, 2000);
+  const getRoleColor = (role: string) => {
+    if (role === "Member") return "text-emerald-500 bg-emerald-500/10 border-emerald-500/20";
+    if (role === "Trainer") return "text-amber-500 bg-amber-500/10 border-amber-500/20";
+    return "text-indigo-500 bg-indigo-500/10 border-indigo-500/20";
   };
 
-  if (loading) {
-    return <GymLoader message="INGESTING SCANNER AUDIT LOGS" />;
-  }
-
   return (
-    <div className="min-h-screen bg-[#EEF2F7] auth-theme text-[#0F172A] font-sans flex flex-col relative overflow-x-hidden">
+    <div className="min-h-screen bg-zinc-950 flex flex-col font-sans selection:bg-red-500/30">
       <Navbar />
-
-      <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 z-10 flex flex-col justify-start">
+      
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
         
-        {/* Module Title Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <button
-              onClick={() => router.push("/attendance")}
-              className="flex items-center gap-1 text-[10px] text-red-500 uppercase tracking-widest font-black mb-2 hover:opacity-80"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>Back to Control Dashboard</span>
-            </button>
-            <h1 className="text-3xl font-black tracking-wide text-[#0F172A] uppercase flex items-center gap-2">
-              <Activity className="w-8 h-8 text-red-500" />
-              <span>BIOMETRIC SCAN SYNC LOGS</span>
-            </h1>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                <Fingerprint className="w-5 h-5 text-red-500" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-black text-white tracking-wider uppercase">Biometric Feed</h1>
+                <p className="text-sm text-zinc-500 font-medium">Real-time synchronization with Hikvision terminal</p>
+              </div>
+            </div>
           </div>
-
-          <button
-            onClick={handleSyncLogs}
-            disabled={syncing}
-            className="flex items-center justify-center gap-2 bg-red-500 hover:bg-red-650 text-white font-bold text-xs uppercase tracking-widest rounded-lg px-5 py-3.5 transition-all duration-300 shadow-[0_4px_12px_rgba(225,29,72,0.2)] disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
-            <span>{syncing ? "SYNCING SCANNERS..." : "TRIGGER IMMEDIATE SYNC"}</span>
-          </button>
+          
+          <div className="flex items-center gap-3">
+            <div className="relative group">
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 group-focus-within:text-red-500 transition-colors" />
+              <input
+                type="text"
+                placeholder="Search by Name or ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full sm:w-64 bg-zinc-900 border border-zinc-800 text-zinc-200 text-sm rounded-lg pl-9 pr-4 py-2.5 focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/50 transition-all placeholder:text-zinc-600"
+              />
+            </div>
+            
+            <button 
+              onClick={fetchLogs}
+              disabled={syncing}
+              className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 hover:border-red-500/50 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all hover:shadow-[0_0_15px_rgba(255,0,60,0.15)] disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin text-red-500' : 'text-zinc-400'}`} />
+              <span className="hidden sm:inline uppercase tracking-wider">{syncing ? 'Syncing...' : 'Force Sync'}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Biometric logs listing */}
-        {logs.length === 0 ? (
-          <div className="w-full bg-white/70 border border-white/50 shadow-md rounded-2xl p-12 text-center flex flex-col items-center justify-center min-h-[300px]">
-            <HelpCircle className="w-16 h-16 text-zinc-300 mb-4 animate-pulse" />
-            <h3 className="text-sm font-bold tracking-widest text-[#0F172A] uppercase mb-2">
-              NO AUDIT LOGS
-            </h3>
-            <p className="text-[#64748B] text-[10px] tracking-[0.25em] max-w-sm leading-relaxed uppercase mb-0 font-medium">
-              No biometric sync transaction audits found in database archives. Click trigger sync to establish handshake.
-            </p>
+        {/* Logs Grid */}
+        <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-2xl overflow-hidden backdrop-blur-xl">
+          <div className="p-4 border-b border-zinc-800/50 flex items-center justify-between">
+            <h2 className="text-zinc-300 font-semibold tracking-wider text-sm flex items-center gap-2 uppercase">
+              <Activity className="w-4 h-4 text-red-500" />
+              Today's Machine Punches
+            </h2>
+            <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              LIVE FEED
+            </div>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {logs.map((log) => (
-              <div
-                key={log.id}
-                className="bg-white/75 backdrop-blur-md border border-white/50 shadow-sm rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                {/* Meta details */}
-                <div className="flex items-start gap-4">
-                  <div className={`p-3 rounded-xl shrink-0 ${log.status === "Success" ? "bg-emerald-50 text-emerald-500" : "bg-red-50 text-red-500"}`}>
-                    <Fingerprint className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border ${log.status === "Success"
-                        ? "bg-emerald-50 text-emerald-600 border-emerald-200"
-                        : "bg-red-50 text-red-500 border-red-200"
-                        }`}>
-                        {log.status}
-                      </span>
-                      <span className="text-xs font-black uppercase text-[#0F172A]">
-                        {log.status === "Success" ? "Handshake Complete" : "Socket Connection Failed"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-[10px] text-[#64748B] font-bold uppercase tracking-wider mt-2.5">
-                      <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-red-500" /> {new Date(log.timestamp).toLocaleDateString()}</span>
-                      <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-red-500" /> {new Date(log.timestamp).toLocaleTimeString()}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Status indicator count / error report */}
-                <div className="sm:text-right flex flex-col justify-center min-w-[200px]">
-                  {log.status === "Success" ? (
-                    <div>
-                      <span className="text-[8px] text-[#64748B] tracking-widest font-black uppercase block">RECORDS SYNCHRONIZED</span>
-                      <span className="text-xl font-black text-emerald-500 font-mono">+{log.records_synced} LOGS</span>
-                    </div>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-zinc-900/80 border-b border-zinc-800 text-xs uppercase tracking-wider text-zinc-500">
+                  <th className="px-6 py-4 font-semibold">User</th>
+                  <th className="px-6 py-4 font-semibold">Role & ID</th>
+                  <th className="px-6 py-4 font-semibold">Check In</th>
+                  <th className="px-6 py-4 font-semibold">Check Out</th>
+                  <th className="px-6 py-4 font-semibold">Raw Machine Log</th>
+                  <th className="px-6 py-4 font-semibold text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/50">
+                <AnimatePresence>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-12 text-center text-zinc-500">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-red-500" />
+                        <p className="text-sm font-medium tracking-wider uppercase">Loading Biometric Data...</p>
+                      </td>
+                    </tr>
+                  ) : filteredLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-12 text-center text-zinc-500">
+                        <Fingerprint className="w-8 h-8 mx-auto mb-3 text-zinc-700" />
+                        <p className="text-sm font-medium tracking-wider uppercase">No punches recorded yet today</p>
+                      </td>
+                    </tr>
                   ) : (
-                    <div className="max-w-xs text-[#0f172a] text-[10px] font-bold uppercase border border-red-200 bg-red-50/50 p-2.5 rounded-lg text-left leading-normal flex items-start gap-1.5 shadow-sm">
-                      <AlertCircle className="w-4.5 h-4.5 text-red-500 shrink-0" />
-                      <span>{log.error_message || "UNKNOWN SYSTEM FAULT ENCOUNTERED."}</span>
-                    </div>
+                    filteredLogs.map((log) => (
+                      <motion.tr 
+                        key={log.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        className="group hover:bg-zinc-800/30 transition-colors"
+                      >
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center overflow-hidden shrink-0">
+                              {log.photo ? (
+                                <img src={log.photo} alt={log.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <span className="text-xs font-bold text-zinc-400">
+                                  {log.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
+                                </span>
+                              )}
+                            </div>
+                            <div>
+                              <div className="text-sm font-bold text-zinc-200 group-hover:text-white transition-colors">
+                                {log.name}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col gap-1.5 items-start">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${getRoleColor(log.role)}`}>
+                              {log.role}
+                            </span>
+                            <span className="text-xs text-zinc-500 font-mono flex items-center gap-1">
+                              <Shield className="w-3 h-3" /> {log.biometric_id}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-bold text-zinc-200">{log.check_in || "---"}</span>
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider flex items-center gap-1">
+                              <Clock className="w-3 h-3" /> Check In
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-bold text-zinc-400">{log.check_out || "---"}</span>
+                            <span className="text-[10px] text-zinc-600 uppercase tracking-wider flex items-center gap-1">
+                              <Clock className="w-3 h-3" /> Check Out
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="max-w-[200px] truncate text-xs font-mono text-zinc-500 bg-zinc-950 px-2 py-1.5 rounded border border-zinc-800/80" title={log.raw_log}>
+                            {log.raw_log || "No raw data"}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-800/50 border border-zinc-700/50">
+                            {log.status === "Present" ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <XCircle className="w-3.5 h-3.5 text-red-500" />
+                            )}
+                            <span className="text-xs font-bold text-zinc-300">{log.status}</span>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    ))
                   )}
-                </div>
-              </div>
-            ))}
+                </AnimatePresence>
+              </tbody>
+            </table>
           </div>
-        )}
+        </div>
 
       </main>
-
-      {/* Global Toast */}
-      <GymToast
-        show={toastShow}
-        message={toastMessage}
-        type={toastType}
-        onClose={() => setToastShow(false)}
-      />
-
-      <footer className="border-t border-zinc-200/60 bg-white/40 text-center py-6 text-[8px] text-[#64748B] tracking-[0.2em] uppercase font-bold mt-12">
-        <span>© 2026 MU-FI MUSCLE FITNESS STUDIO // ALL RIGHTS SECURED ELITE INC.</span>
-      </footer>
     </div>
   );
 }

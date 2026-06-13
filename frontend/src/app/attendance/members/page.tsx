@@ -28,6 +28,7 @@ interface MemberAttendanceRecord {
 interface Member {
   id: number;
   member_code: string;
+  biometric_id?: string | null;
   first_name: string;
   last_name: string;
   mobile_number: string;
@@ -134,6 +135,10 @@ export default function MemberAttendancePage() {
 
   useEffect(() => {
     fetchData();
+    const interval = setInterval(() => {
+      fetchData();
+    }, 5000); // Poll every 5 seconds
+    return () => clearInterval(interval);
   }, []);
 
   const handleDirectCheckIn = async (memberId: number) => {
@@ -434,6 +439,7 @@ export default function MemberAttendancePage() {
                 <thead>
                   <tr className="border-b border-zinc-200 bg-zinc-50 text-[#64748B] uppercase tracking-widest text-[9px] font-black select-none">
                     <th className="py-4 px-6">ATHLETE ID</th>
+                    <th className="py-4 px-6">BIO ID</th>
                     <th className="py-4 px-6 w-[80px] text-center">PROFILE</th>
                     <th className="py-4 px-6">FULL NAME</th>
                     <th className="py-4 px-6">PHONE</th>
@@ -453,6 +459,9 @@ export default function MemberAttendancePage() {
                       <tr key={m.id} className="hover:bg-red-500/5 transition-colors duration-150">
                         <td className="py-4.5 px-6 font-mono font-bold text-red-500 tracking-wider">
                           {m.member_code}
+                        </td>
+                        <td className="py-4.5 px-6 font-mono font-bold text-zinc-600 tracking-wider">
+                          {m.biometric_id || "—"}
                         </td>
                         <td className="py-4.5 px-6">
                           <div className="flex justify-center">

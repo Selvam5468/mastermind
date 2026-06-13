@@ -9,7 +9,10 @@ from .models import (
     OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
     Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
     FoodItem, DietMasterItem, DietAssignment, MemberQuery, MemberAttendance, AccountLedger,
-    StaffAttendance, AttendanceCorrection, BiometricSyncLog
+    StaffAttendance, AttendanceCorrection, BiometricSyncLog,
+    WorkoutCategory, ExerciseLibrary, WorkoutPlan, WorkoutSchedule, 
+    WorkoutScheduleExercise, MemberWorkoutAssignment, WorkoutSession, WorkoutSessionLog,
+    PersonalRecord, MemberBodyMeasurement
 )
 from .serializers import (
     RoleSerializer, RolePermissionSerializer, UserSerializer, MemberSerializer, 
@@ -18,7 +21,10 @@ from .serializers import (
     CommunicationMasterSerializer, PaymentGatewaySettingSerializer,
     TrainerSerializer, TrainerScheduleSerializer, TrainerAttendanceSerializer, TrainerLeaveSerializer,
     FoodItemSerializer, DietAssignmentSerializer, MemberQuerySerializer, MemberAttendanceSerializer,
-    AccountLedgerSerializer, StaffAttendanceSerializer, AttendanceCorrectionSerializer, BiometricSyncLogSerializer
+    AccountLedgerSerializer, StaffAttendanceSerializer, AttendanceCorrectionSerializer, BiometricSyncLogSerializer,
+    WorkoutCategorySerializer, ExerciseLibrarySerializer, WorkoutPlanSerializer, WorkoutScheduleSerializer, 
+    WorkoutScheduleExerciseSerializer, MemberWorkoutAssignmentSerializer, WorkoutSessionSerializer, WorkoutSessionLogSerializer,
+    PersonalRecordSerializer, MemberBodyMeasurementSerializer
 )
 
 def base64url_encode(payload_dict):
@@ -577,6 +583,86 @@ class BiometricSyncLogViewSet(viewsets.ModelViewSet):
     authentication_classes = []
     permission_classes = []
 
+    def create(self, request, *args, **kwargs):
+        from .biometric_service import sync_all_users, sync_attendance_logs
+        try:
+            synced_count = sync_all_users()
+            attendance_synced = sync_attendance_logs()
+            log = BiometricSyncLog.objects.create(
+                records_synced=synced_count + attendance_synced,
+                status='Success',
+                error_message=None
+            )
+            serializer = self.get_serializer(log)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            log = BiometricSyncLog.objects.create(
+                records_synced=0,
+                status='Failed',
+                error_message=str(e)
+            )
+            serializer = self.get_serializer(log)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    from rest_framework.decorators import action
+    @action(detail=False, methods=['get'], url_path='verify-device')
+    def verify_device(self, request):
+        from .biometric_service import check_device_connectivity
+        connected, msg = check_device_connectivity()
+        return Response({
+            "connected": connected,
+            "message": msg
+        })
+
+    @action(detail=False, methods=['post'], url_path='upload-event', authentication_classes=[], permission_classes=[])
+    def upload_event(self, request):
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"Incoming Biometric event payload: {request.data}")
+
+        # Try to find employee number
+        data = request.data
+        employee_no = data.get('employeeNoString') or data.get('employeeNo')
+        time_str = data.get('time') or data.get('dateTime')
+
+        # Check nested structures
+        if not employee_no:
+            event_details = data.get('eventDetails') or {}
+            if isinstance(event_details, dict):
+                employee_no = event_details.get('employeeNoString') or event_details.get('employeeNo')
+                if not time_str:
+                    time_str = event_details.get('time') or event_details.get('dateTime')
+        
+        if not employee_no:
+            acs_event = data.get('AcsEvent') or {}
+            if isinstance(acs_event, dict):
+                employee_no = acs_event.get('employeeNoString') or acs_event.get('employeeNo')
+                if not time_str:
+                    time_str = acs_event.get('time') or acs_event.get('dateTime')
+
+        if not employee_no:
+            info_list = data.get('InfoList') or []
+            if isinstance(info_list, list) and len(info_list) > 0:
+                item = info_list[0]
+                if isinstance(item, dict):
+                    employee_no = item.get('employeeNoString') or item.get('employeeNo')
+                    time_str = item.get('time') or item.get('dateTime')
+
+        if employee_no:
+            from .biometric_service import process_biometric_punch
+            if not time_str:
+                from datetime import datetime
+                time_str = datetime.now().isoformat()
+            
+            success, msg = process_biometric_punch(employee_no, time_str)
+            if success:
+                return Response({"status": "success", "message": msg}, status=status.HTTP_200_OK)
+            else:
+                return Response({"status": "ignored", "message": msg}, status=status.HTTP_200_OK)
+
+        return Response({"status": "error", "message": "No employeeNoString found in payload"}, status=status.HTTP_400_BAD_REQUEST)
+
+
 class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
     queryset = AttendanceCorrection.objects.all().order_by('-created_at')
     serializer_class = AttendanceCorrectionSerializer
@@ -632,5 +718,144 @@ class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
                     }
                 )
 
+class BiometricRawLogsView(APIView):
+    """
+    Endpoint to retrieve consolidated biometric attendance logs for a specific date.
+    Returns Members, Trainers, and Staff punches chronologically.
+    """
+    authentication_classes = []
+    permission_classes = []
 
+    def get(self, request, *args, **kwargs):
+        from datetime import date
+        date_str = request.query_params.get('date')
+        if date_str:
+            try:
+                from datetime import datetime
+                target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+            except ValueError:
+                target_date = date.today()
+        else:
+            target_date = date.today()
+
+        logs = []
+
+        # 1. Member Attendance
+        members = MemberAttendance.objects.filter(date=target_date)
+        from .models import MembershipDue
+        for att in members:
+            # Calculate Membership Expiry and Pending Dues
+            active_membership = att.member.memberships.filter(status='Active').order_by('-end_date').first()
+            days_to_go = None
+            expiry_date = None
+            if active_membership:
+                expiry_date = active_membership.end_date.strftime("%b %d, %Y")
+                days_to_go = (active_membership.end_date - target_date).days
+
+            dues = MembershipDue.objects.filter(membership__member=att.member, status__in=['Pending', 'Overdue'])
+            total_pending = sum(d.amount_due - d.amount_paid for d in dues)
+
+            logs.append({
+                "id": f"mem_{att.id}",
+                "role": "Member",
+                "name": f"{att.member.first_name} {att.member.last_name}",
+                "biometric_id": att.member.biometric_id,
+                "photo": att.member.profile_picture,
+                "check_in": att.check_in.strftime("%I:%M %p") if att.check_in else None,
+                "check_out": att.check_out.strftime("%I:%M %p") if att.check_out else None,
+                "status": att.status,
+                "raw_log": att.biometric_log,
+                "sort_time": att.check_in,
+                "days_to_go": days_to_go,
+                "expiry_date": expiry_date,
+                "pending_dues": float(total_pending) if total_pending > 0 else 0
+            })
+
+        # 2. Trainer Attendance
+        trainers = TrainerAttendance.objects.filter(date=target_date)
+        for att in trainers:
+            logs.append({
+                "id": f"trn_{att.id}",
+                "role": "Trainer",
+                "name": f"{att.trainer.first_name} {att.trainer.last_name}",
+                "biometric_id": att.trainer.biometric_id,
+                "photo": None,
+                "check_in": att.check_in.strftime("%I:%M %p") if att.check_in else None,
+                "check_out": att.check_out.strftime("%I:%M %p") if att.check_out else None,
+                "status": att.status,
+                "raw_log": att.biometric_log,
+                "sort_time": att.check_in
+            })
+
+        # 3. Staff Attendance
+        staff = StaffAttendance.objects.filter(date=target_date)
+        for att in staff:
+            logs.append({
+                "id": f"stf_{att.id}",
+                "role": "Staff",
+                "name": f"{att.user.first_name} {att.user.last_name}",
+                "biometric_id": att.user.biometric_id,
+                "photo": att.user.profile_picture,
+                "check_in": att.check_in.strftime("%I:%M %p") if att.check_in else None,
+                "check_out": att.check_out.strftime("%I:%M %p") if att.check_out else None,
+                "status": att.status,
+                "raw_log": att.biometric_log,
+                "sort_time": att.check_in
+            })
+
+        # Filter out records without check_in
+        logs = [log for log in logs if log['sort_time'] is not None]
+
+        # Sort descending by check_in time (most recent first)
+        logs.sort(key=lambda x: x['sort_time'], reverse=True)
+
+        # Remove sort_time
+        for log in logs:
+            del log['sort_time']
+
+        return Response(logs, status=status.HTTP_200_OK)
+
+# ---------------------------------------------------------
+# WORKOUT MODULE VIEWSETS
+# ---------------------------------------------------------
+
+class WorkoutCategoryViewSet(viewsets.ModelViewSet):
+    queryset = WorkoutCategory.objects.all()
+    serializer_class = WorkoutCategorySerializer
+
+class ExerciseLibraryViewSet(viewsets.ModelViewSet):
+    queryset = ExerciseLibrary.objects.all()
+    serializer_class = ExerciseLibrarySerializer
+
+class WorkoutPlanViewSet(viewsets.ModelViewSet):
+    queryset = WorkoutPlan.objects.all()
+    serializer_class = WorkoutPlanSerializer
+
+class WorkoutScheduleViewSet(viewsets.ModelViewSet):
+    queryset = WorkoutSchedule.objects.all()
+    serializer_class = WorkoutScheduleSerializer
+
+class WorkoutScheduleExerciseViewSet(viewsets.ModelViewSet):
+    queryset = WorkoutScheduleExercise.objects.all()
+    serializer_class = WorkoutScheduleExerciseSerializer
+
+class MemberWorkoutAssignmentViewSet(viewsets.ModelViewSet):
+    queryset = MemberWorkoutAssignment.objects.all()
+    serializer_class = MemberWorkoutAssignmentSerializer
+
+class WorkoutSessionViewSet(viewsets.ModelViewSet):
+    queryset = WorkoutSession.objects.all()
+    serializer_class = WorkoutSessionSerializer
+
+class WorkoutSessionLogViewSet(viewsets.ModelViewSet):
+    queryset = WorkoutSessionLog.objects.all()
+    serializer_class = WorkoutSessionLogSerializer
+
+class PersonalRecordViewSet(viewsets.ModelViewSet):
+    queryset = PersonalRecord.objects.all()
+    serializer_class = PersonalRecordSerializer
+
+class MemberBodyMeasurementViewSet(viewsets.ModelViewSet):
+    queryset = MemberBodyMeasurement.objects.all()
+    serializer_class = MemberBodyMeasurementSerializer
 
