@@ -639,6 +639,12 @@ export default function TrainerDashboard() {
               </p>
 
               <div className="space-y-3">
+                <button onClick={() => router.push("/members")} className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
+                  <div className="flex items-center gap-3">
+                    <Settings className="w-4 h-4 text-red-500" />
+                    <span className="text-[10px] font-bold uppercase block tracking-wider">Member Management</span>
+                  </div>
+                </button>
                 <button onClick={() => router.push("/roles")} className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
                   <div className="flex items-center gap-3">
                     <Settings className="w-4 h-4 text-red-500" />

@@ -116,19 +116,19 @@ export default function Navbar() {
     {
       name: "Member Management",
       icon: <MuscleIcon className="w-[18px] h-[18px]" />,
-      visible: user?.role !== "Trainer" && user?.role !== "Member" && (hasAccess("Member Management/Members") || hasAccess("Member Management/Memberships") || hasAccess("Member Management")),
+      visible: user?.role === "Trainer" || (user?.role !== "Member" && (hasAccess("Member Management/Members") || hasAccess("Member Management/Memberships") || hasAccess("Member Management"))),
       subItems: [
         {
           name: "New Registration",
           href: "/members",
           icon: <Users className="w-3.5 h-3.5" />,
-          visible: hasAccess("Member Management/Members") || hasAccess("Member Management"),
+          visible: user?.role === "Trainer" || hasAccess("Member Management/Members") || hasAccess("Member Management"),
         },
         {
           name: "Memberships",
           href: "/memberships",
           icon: <Calendar className="w-3.5 h-3.5" />,
-          visible: hasAccess("Member Management/Memberships") || hasAccess("Member Management"),
+          visible: user?.role === "Trainer" || hasAccess("Member Management/Memberships") || hasAccess("Member Management"),
         },
       ]
     },
