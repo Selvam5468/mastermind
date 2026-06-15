@@ -7,6 +7,7 @@ import {
   User, Calendar, CreditCard, Apple, MessageSquare, Plus, AlertCircle, 
   Clock, Bell, CheckCircle, Info, Sparkles, Send, RefreshCw, Flame, Check
 } from "lucide-react";
+import Navbar from "@/components/Navbar";
 
 export default function MemberDashboard() {
   const router = useRouter();
@@ -228,9 +229,14 @@ export default function MemberDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-zinc-100 font-serif pb-12">
+    <div className="min-h-screen bg-zinc-950 auth-theme text-white font-sans flex flex-col relative overflow-x-hidden pb-12">
+      <Navbar />
+      {/* Background neon flares */}
+      <div className="absolute top-16 right-1/4 w-[450px] h-[300px] bg-red-600/5 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-0 left-1/4 w-[400px] h-[300px] bg-red-600/3 rounded-full blur-[100px] pointer-events-none" />
+
       {/* Premium Glassmorphic Header */}
-      <div className="relative border-b border-zinc-900 bg-zinc-950/40 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="relative border-b border-zinc-900 bg-zinc-950/40 py-8 px-4 sm:px-6 lg:px-8 z-10">
         <div className="absolute inset-0 bg-gradient-to-r from-red-500/5 via-transparent to-amber-500/5" />
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div>
@@ -270,7 +276,7 @@ export default function MemberDashboard() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 relative z-10">
         
         {/* EXPIRY ALERT BANNER */}
         {activeMembership && daysRemaining <= 15 && (

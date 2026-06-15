@@ -191,7 +191,7 @@ export default function Navbar() {
     {
       name: "Attendance",
       icon: <Fingerprint className="w-[18px] h-[18px]" />,
-      visible: user?.role !== "Trainer" && user?.role !== "Member" && hasAccess("Dashboard"),
+      visible: user?.role === "Trainer" || (user?.role !== "Member" && hasAccess("Dashboard")),
       subItems: [
         {
           name: "Dashboard",

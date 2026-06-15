@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   User, Calendar, Clock, AlertTriangle, MessageSquare, Send, CheckCircle, 
-  Plus, Clipboard, ShieldAlert, Award, Briefcase, Phone, RefreshCw, Check
+  Plus, Clipboard, ShieldAlert, Award, Briefcase, Phone, RefreshCw, Check, Settings
 } from "lucide-react";
+import Navbar from "@/components/Navbar";
 
 export default function TrainerDashboard() {
   const router = useRouter();
@@ -299,9 +300,14 @@ export default function TrainerDashboard() {
   const leavesTaken = leaves.filter(l => l.status === "Approved").length;
 
   return (
-    <div className="min-h-screen bg-black text-zinc-100 font-serif pb-12">
+    <div className="min-h-screen bg-zinc-950 auth-theme text-white font-sans flex flex-col relative overflow-x-hidden pb-12">
+      <Navbar />
+      {/* Background neon flares */}
+      <div className="absolute top-16 right-1/4 w-[450px] h-[300px] bg-red-600/5 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-0 left-1/4 w-[400px] h-[300px] bg-red-600/3 rounded-full blur-[100px] pointer-events-none" />
+
       {/* Premium Glassmorphic Header */}
-      <div className="relative border-b border-zinc-900 bg-zinc-950/40 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="relative border-b border-zinc-900 bg-zinc-950/40 py-8 px-4 sm:px-6 lg:px-8 z-10">
         <div className="absolute inset-0 bg-gradient-to-r from-red-500/5 via-transparent to-amber-500/5" />
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div>
@@ -617,7 +623,48 @@ export default function TrainerDashboard() {
           </div>
 
           {/* RIGHT COLUMN */}
-          <div className="space-y-8">
+          <div className="space-y-8 relative z-10">
+            
+            {/* TRAINER MODULES QUICK ACCESS */}
+            <div className="glassmorphism rounded-2xl border border-zinc-900 p-6 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-[1.5px] bg-gradient-to-r from-red-500 to-transparent" />
+              <div className="flex items-center gap-2 mb-4">
+                <Settings className="w-5 h-5 text-red-500" />
+                <h2 className="text-lg font-bold tracking-wider uppercase text-zinc-200">
+                  Quick Actions
+                </h2>
+              </div>
+              <p className="text-[10px] text-zinc-500 tracking-wider uppercase mt-0.5 mb-4">
+                Access assigned modules
+              </p>
+
+              <div className="space-y-3">
+                <button onClick={() => router.push("/roles")} className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
+                  <div className="flex items-center gap-3">
+                    <Settings className="w-4 h-4 text-red-500" />
+                    <span className="text-[10px] font-bold uppercase block tracking-wider">Module Management</span>
+                  </div>
+                </button>
+                <button onClick={() => router.push("/diet-master")} className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
+                  <div className="flex items-center gap-3">
+                    <Settings className="w-4 h-4 text-red-500" />
+                    <span className="text-[10px] font-bold uppercase block tracking-wider">Diet Management</span>
+                  </div>
+                </button>
+                <button onClick={() => router.push("/attendance")} className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
+                  <div className="flex items-center gap-3">
+                    <Settings className="w-4 h-4 text-red-500" />
+                    <span className="text-[10px] font-bold uppercase block tracking-wider">Attendance Module</span>
+                  </div>
+                </button>
+                <button onClick={() => router.push("/workouts/plans")} className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
+                  <div className="flex items-center gap-3">
+                    <Settings className="w-4 h-4 text-red-500" />
+                    <span className="text-[10px] font-bold uppercase block tracking-wider">Workout Module</span>
+                  </div>
+                </button>
+              </div>
+            </div>
             
             {/* WORK SCHEDULE */}
             <div className="glassmorphism rounded-2xl border border-zinc-900 p-6 relative overflow-hidden">
