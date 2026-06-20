@@ -444,11 +444,11 @@ export default function MembersPage() {
   const handleOpenAssign = (member: Member) => {
     setSelectedMember(member);
     setAssignmentType("preset");
-    
+
     // Auto-select package matching expected package if exists
     const matchedPkg = packages.find(p => p.package_name.toLowerCase().trim() === member.expected_package?.toLowerCase().trim());
     setSelectedPackageId(matchedPkg ? matchedPkg.id.toString() : (packages.length > 0 ? packages[0].id.toString() : ""));
-    
+
     setSelectedOfferId("");
     setCustomMonths(1);
     setCustomPrice("");
@@ -815,7 +815,7 @@ export default function MembersPage() {
               MU-FI ELITE ATHLETE OPERATIONS
             </span>
             <h1 className="text-3xl font-black tracking-wide text-zinc-100 uppercase">
-              MEMBER MANAGEMENT
+              preliminary Register
             </h1>
           </div>
 
@@ -903,11 +903,10 @@ export default function MembersPage() {
             </div>
 
             <h3 className="text-lg font-bold tracking-widest text-zinc-300 uppercase mb-2">
-              NO ATHLETES FOUND
+              NO Member FOUND
             </h3>
             <p className="text-zinc-600 text-[10px] tracking-[0.25em] max-w-sm leading-relaxed uppercase mb-0">
-              The athlete registry is currently empty. Connect back to SQLite or register your first elite gym client.
-            </p>
+              The member registry is currently empty.</p>
           </motion.div>
 
         ) : (
@@ -958,14 +957,14 @@ export default function MembersPage() {
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${m.status === "Active"
                             ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400"
                             : m.status === "Waiting" || m.status === "Pending"
-                            ? "bg-amber-950/40 border border-amber-800/40 text-amber-500"
-                            : "bg-zinc-900 border border-zinc-800 text-zinc-500"
+                              ? "bg-amber-950/40 border border-amber-800/40 text-amber-500"
+                              : "bg-zinc-900 border border-zinc-800 text-zinc-500"
                             }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active" 
-                              ? "bg-emerald-400 animate-ping" 
+                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === "Active"
+                              ? "bg-emerald-400 animate-ping"
                               : m.status === "Waiting" || m.status === "Pending"
-                              ? "bg-amber-500 animate-pulse" 
-                              : "bg-zinc-600"}`} />
+                                ? "bg-amber-500 animate-pulse"
+                                : "bg-zinc-600"}`} />
                             {m.status}
                           </span>
                         </td>
@@ -1146,12 +1145,12 @@ export default function MembersPage() {
                       </div>
 
                       <div className="bg-zinc-50 border border-zinc-150 p-4 rounded-xl">
-                        <span className="text-[8px] text-zinc-400 tracking-wider uppercase block mb-1">Email Coordinates</span>
+                        <span className="text-[8px] text-zinc-400 tracking-wider uppercase block mb-1">Email Address</span>
                         <span className="text-xs text-zinc-800 font-bold truncate block">{selectedMember.email}</span>
                       </div>
 
                       <div className="bg-zinc-50 border border-zinc-150 p-4 rounded-xl">
-                        <span className="text-[8px] text-zinc-400 tracking-wider uppercase block mb-1">Mobile Line</span>
+                        <span className="text-[8px] text-zinc-400 tracking-wider uppercase block mb-1">Contact Number</span>
                         <span className="text-xs text-zinc-800 font-mono font-bold block">{selectedMember.mobile_number}</span>
                       </div>
 
@@ -1248,7 +1247,7 @@ export default function MembersPage() {
 
                     {/* Profile Picture Upload Provision */}
                     <div className="space-y-2 pb-4 border-b border-zinc-100 flex flex-col items-center">
-                      <span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block self-start pl-0.5 mb-2">MEMBER AVATAR PROFILE PICTURE</span>
+                      <span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block self-start pl-0.5 mb-2">MEMBER PROFILE PICTURE</span>
                       <div className="flex items-center gap-4 w-full">
                         {profilePicture ? (
                           <div className="relative w-20 h-20 rounded-full overflow-hidden border border-zinc-200 bg-zinc-50 flex items-center justify-center shadow-md">
@@ -1282,7 +1281,7 @@ export default function MembersPage() {
                             }}
                             className="w-full text-xs text-zinc-550 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-zinc-200 file:text-[10px] file:font-bold file:uppercase file:bg-zinc-50 file:text-zinc-700 hover:file:bg-zinc-100 cursor-pointer"
                           />
-                          <p className="text-[8px] text-zinc-400 uppercase tracking-wider font-sans">SUPPORTED FORMATS: PNG, JPG, WEBP. MAX SIZE: 2MB.</p>
+                          <p className="text-[8px] text-zinc-400 uppercase tracking-wider font-sans">SUPPORTED FORMATS: PNG, JPG, JPEG, MAX SIZE: 2MB.</p>
                         </div>
                       </div>
                     </div>
@@ -1296,7 +1295,6 @@ export default function MembersPage() {
                           required
                           value={firstName}
                           onChange={(e) => setFirstName(e.target.value)}
-                          placeholder="e.g. Bruce"
                           className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-900 outline-none transition-all uppercase font-semibold"
                         />
                       </div>
@@ -1307,7 +1305,6 @@ export default function MembersPage() {
                           required
                           value={lastName}
                           onChange={(e) => setLastName(e.target.value)}
-                          placeholder="e.g. Wayne"
                           className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-900 outline-none transition-all uppercase font-semibold"
                         />
                       </div>
@@ -1346,9 +1343,12 @@ export default function MembersPage() {
                         <input
                           type="text"
                           required
+                          maxLength={10}
                           value={mobile}
-                          onChange={(e) => setMobile(e.target.value)}
-                          placeholder="+91 98765 43210"
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, '');
+                            if (val.length <= 10) setMobile(val);
+                          }}
                           className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-900 outline-none transition-all font-semibold"
                         />
                       </div>
@@ -1446,6 +1446,7 @@ export default function MembersPage() {
                         <input
                           type="date"
                           required
+                          max={new Date().toISOString().split('T')[0]}
                           value={joiningDate}
                           onChange={(e) => setJoiningDate(e.target.value)}
                           className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-700 outline-none transition-all font-semibold"
@@ -1480,17 +1481,19 @@ export default function MembersPage() {
                     </div>
 
                     {/* Registration Status */}
-                    <div className="space-y-1.5">
-                      <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5">STATUS</label>
-                      <select
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
-                        className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-700 outline-none transition-all cursor-pointer font-semibold"
-                      >
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
-                      </select>
-                    </div>
+                    {panelMode === "edit" && (
+                      <div className="space-y-1.5">
+                        <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5">STATUS</label>
+                        <select
+                          value={status}
+                          onChange={(e) => setStatus(e.target.value)}
+                          className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-700 outline-none transition-all cursor-pointer font-semibold"
+                        >
+                          <option value="Active">Active</option>
+                          <option value="Inactive">Inactive</option>
+                        </select>
+                      </div>
+                    )}
 
                     {/* Commit actions */}
                     <button

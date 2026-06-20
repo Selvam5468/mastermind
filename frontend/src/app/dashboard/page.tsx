@@ -3,24 +3,24 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { 
-  Dumbbell, Users, DollarSign, Activity, Cpu, 
-  Settings, ShieldAlert, Award, BellRing, ArrowUpRight, 
-  Flame, Calendar, ShieldCheck, Medal, PlayCircle, PlusSquare 
+import {
+  Dumbbell, Users, DollarSign, Activity, Cpu,
+  Settings, ShieldAlert, Award, BellRing, ArrowUpRight,
+  Flame, Calendar, ShieldCheck, Medal, PlayCircle, PlusSquare, RefreshCw
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import GymLoader from "@/components/GymLoader";
 
 // Flexing Muscle custom SVG icon representing members
 const MuscleIcon = ({ className = "w-5 h-5" }) => (
-  <svg 
-    xmlns="http://www.w3.org/2000/svg" 
-    viewBox="0 0 24 24" 
-    fill="none" 
-    stroke="currentColor" 
-    strokeWidth="2.5" 
-    strokeLinecap="round" 
-    strokeLinejoin="round" 
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
     className={className}
   >
     <path d="M6 18c-2 0-3.5-1.5-3.5-3.5 0-1 .5-2 1.5-2.5.5-1 1-2.5 2.5-2.5h.5V8.5C7 6.5 8.5 5 10.5 5c1 0 2 .5 2.5 1.5 1-.5 2.5-1 2.5-1v.5c1.5 0 2.5 1 2.5 2.5 0 .5-.5 1-1 1.5.5.5 1 1.5 1 2.5 0 2-1.5 3.5-3.5 3.5h-1c-.5 1-1.5 1.5-2.5 1.5h-2c-1 0-2-.5-2.5-1.5H6Z" />
@@ -31,7 +31,7 @@ const MuscleIcon = ({ className = "w-5 h-5" }) => (
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  
+
   // Dynamic stats loaded from backend SQLite tables
   const [totalMembers, setTotalMembers] = useState(0);
   const [activeMembers, setActiveMembers] = useState(0);
@@ -39,8 +39,9 @@ export default function DashboardPage() {
 
   const [todayCollection, setTodayCollection] = useState(0);
   const [monthCollection, setMonthCollection] = useState(0);
-  const [totalEarned, setTotalEarned] = useState(0);
   const [outstandingDue, setOutstandingDue] = useState(0);
+  const [thisMonthRenewals, setThisMonthRenewals] = useState(0);
+  const [thisMonthDiscontinued, setThisMonthDiscontinued] = useState(0);
 
   // For Chart
   const [enrollmentData, setEnrollmentData] = useState<any[]>([]);
@@ -62,15 +63,28 @@ export default function DashboardPage() {
           const members = await memberRes.json();
           setTotalMembers(members.length);
           setActiveMembers(members.filter((m: any) => m.status === 'Active').length);
-          
+
+          const currentMonth = new Date().getMonth();
+          const currentYear = new Date().getFullYear();
+          let discontinued = 0;
+
           // Process enrollment dates
-          const years = new Set<number>([new Date().getFullYear()]);
+          const years = new Set<number>([currentYear]);
           members.forEach((m: any) => {
             const date = new Date(m.joining_date || m.created_at);
             if (!isNaN(date.getTime())) {
               years.add(date.getFullYear());
             }
+
+            // Calculate discontinued this month
+            if (m.status === 'Inactive' || m.status === 'Discontinued') {
+              const updated = new Date(m.updated_at || m.created_at);
+              if (updated.getMonth() === currentMonth && updated.getFullYear() === currentYear) {
+                discontinued++;
+              }
+            }
           });
+          setThisMonthDiscontinued(discontinued);
           setAvailableYears(Array.from(years).sort((a, b) => b - a));
           setEnrollmentData(members);
         }
@@ -90,29 +104,31 @@ export default function DashboardPage() {
           const todayStr = new Date().toISOString().split('T')[0];
           const currentMonth = new Date().getMonth();
           const currentYear = new Date().getFullYear();
-          
+
           let todaySum = 0;
           let monthSum = 0;
-          let totalSum = 0;
+          let renewals = 0;
 
           ledger.forEach((txn: any) => {
             if (txn.transaction_type === 'Credit') {
               const amt = parseFloat(txn.amount);
-              totalSum += amt;
-              
+
               const txnDate = new Date(txn.date);
               if (txn.date === todayStr) {
                 todaySum += amt;
               }
               if (txnDate.getMonth() === currentMonth && txnDate.getFullYear() === currentYear) {
                 monthSum += amt;
+                if (txn.purpose && txn.purpose.toLowerCase().includes('renew')) {
+                  renewals++;
+                }
               }
             }
           });
 
           setTodayCollection(todaySum);
           setMonthCollection(monthSum);
-          setTotalEarned(totalSum);
+          setThisMonthRenewals(renewals);
         }
 
         // Fetch dues
@@ -143,18 +159,30 @@ export default function DashboardPage() {
   }
 
   const monthlyCounts = Array(12).fill(0);
+  const monthlyInactiveCounts = Array(12).fill(0);
+  
   enrollmentData.forEach((m: any) => {
-    const date = new Date(m.joining_date || m.created_at);
-    if (date.getFullYear() === selectedYear) {
-      monthlyCounts[date.getMonth()] += 1;
+    // Enrolled logic
+    const joinDate = new Date(m.joining_date || m.created_at);
+    if (joinDate.getFullYear() === selectedYear) {
+      monthlyCounts[joinDate.getMonth()] += 1;
+    }
+    
+    // Inactive logic
+    if (m.status === 'Inactive' || m.status === 'Discontinued') {
+      const inactiveDate = new Date(m.updated_at || m.created_at);
+      if (inactiveDate.getFullYear() === selectedYear) {
+        monthlyInactiveCounts[inactiveDate.getMonth()] += 1;
+      }
     }
   });
-  const maxMonthlyCount = Math.max(...monthlyCounts, 10);
+  
+  const maxMonthlyCount = Math.max(...monthlyCounts, ...monthlyInactiveCounts, 10);
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   return (
     <div className="min-h-screen bg-zinc-950 auth-theme text-white font-sans flex flex-col relative overflow-x-hidden">
-      
+
       {/* Dynamic Sub Navbar header */}
       <Navbar />
 
@@ -164,28 +192,22 @@ export default function DashboardPage() {
 
       {/* Main Container */}
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 z-10 flex flex-col justify-center select-none">
-        
+
         {/* Banner Section */}
-        <motion.section 
+        <motion.section
           initial={{ opacity: 0, y: -15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8 }}
           className="mb-8 border-l-2 border-red-600 pl-4 md:pl-6"
         >
-          <span className="text-[9px] text-red-500 font-bold tracking-[0.4em] uppercase block mb-1">
+          <span className="text-[20px] text-red-500 font-bold tracking-[0.4em] uppercase block mb-1">
             MU-FI ENTERPRISE MATRIX OVERVIEW
           </span>
-          <h2 className="text-2xl md:text-3xl font-black tracking-wide text-zinc-100 uppercase leading-snug">
-            Welcome to Muscle Fitness Studio – Master Admin Panel
-          </h2>
-          <p className="text-zinc-500 text-[10px] tracking-[0.25em] mt-1.5 uppercase font-medium">
-            CRYPTOGRAPHIC OPERATOR TERMINAL ESTABLISHED // SECURE DATASTREAM SYNCING
-          </p>
         </motion.section>
 
         {/* 1. Complete Gym-branded Overview Summary Cards Grid */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-5">
-          
+
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -255,7 +277,7 @@ export default function DashboardPage() {
           </motion.div>
         </section>
 
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -298,19 +320,37 @@ export default function DashboardPage() {
           >
             <div className="absolute top-0 right-0 w-20 h-20 bg-blue-500/10 rounded-full blur-xl group-hover:bg-blue-500/20 transition-colors" />
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[9px] text-blue-500 tracking-wider font-bold uppercase">TOTAL EARNED</span>
-              <DollarSign className="w-5 h-5 text-blue-500/80" />
+              <span className="text-[9px] text-blue-500 tracking-wider font-bold uppercase">THIS MONTH RENEWALS</span>
+              <RefreshCw className="w-5 h-5 text-blue-500/80" />
             </div>
-            <div className="text-2xl font-black text-blue-500 tracking-wider">₹{totalEarned.toLocaleString()}</div>
+            <div className="text-2xl font-black text-blue-500 tracking-wider">{thisMonthRenewals}</div>
             <div className="text-[9px] text-blue-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
-              LIFETIME REVENUE
+              RENEWED MEMBERSHIPS
+            </div>
+          </motion.div>
+
+          <motion.div
+            onClick={() => router.push('/members?tab=Inactive')}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.8, duration: 0.6 }}
+            className="glassmorphism rounded-xl p-5 relative group overflow-hidden border border-red-500/20 cursor-pointer hover:border-red-500/40"
+          >
+            <div className="absolute top-0 right-0 w-20 h-20 bg-red-500/10 rounded-full blur-xl group-hover:bg-red-500/20 transition-colors" />
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[9px] text-red-500 tracking-wider font-bold uppercase">MONTH DISCONTINUED</span>
+              <ShieldAlert className="w-5 h-5 text-red-500/80" />
+            </div>
+            <div className="text-2xl font-black text-red-500 tracking-wider">{thisMonthDiscontinued}</div>
+            <div className="text-[9px] text-red-400 mt-2 font-bold tracking-widest flex items-center gap-1 uppercase">
+              INACTIVE (CLICK TO VIEW)
             </div>
           </motion.div>
         </section>
 
         {/* 2. Recent Activities & Quick Actions console row */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
+
           {/* Month Wise Enrolled Members Box */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
@@ -320,35 +360,66 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between mb-6 border-b border-zinc-900 pb-3">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-red-500" />
-                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-300">MONTH WISE ENROLLED MEMBERS</h3>
+                <Activity className="w-4 h-4 text-emerald-500" />
+                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-300">MEMBERSHIP TRENDS (ENROLLED VS INACTIVE)</h3>
               </div>
-              <select 
-                value={selectedYear} 
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-zinc-900 text-white text-xs border border-zinc-800 rounded px-2 py-1 outline-none"
-              >
-                {availableYears.map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="flex-grow min-h-[250px] flex items-end gap-2 justify-between pt-4">
-              {monthlyCounts.map((count, index) => (
-                <div key={index} className="flex flex-col items-center flex-1 group">
-                  <span className="text-[10px] text-zinc-400 font-bold mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {count}
-                  </span>
-                  <div className="w-full max-w-[40px] bg-zinc-800 rounded-t-sm relative group-hover:bg-red-500/20 transition-colors flex items-end justify-center h-48">
-                    <div 
-                      className="w-full bg-red-600 rounded-t-sm transition-all duration-500" 
-                      style={{ height: `${maxMonthlyCount > 0 ? (count / maxMonthlyCount) * 100 : 0}%`, minHeight: count > 0 ? '4px' : '0' }}
-                    />
-                  </div>
-                  <span className="text-[9px] text-zinc-500 font-bold mt-2 uppercase">{monthNames[index]}</span>
+              <div className="flex items-center gap-4">
+                <div className="hidden sm:flex items-center gap-3 mr-2">
+                  <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_5px_#10b981]"></span><span className="text-[9px] text-zinc-400 font-bold tracking-widest uppercase">Enrolled</span></div>
+                  <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_5px_#ef4444]"></span><span className="text-[9px] text-zinc-400 font-bold tracking-widest uppercase">Inactive</span></div>
                 </div>
-              ))}
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  className="bg-zinc-900 text-white text-xs border border-zinc-800 rounded px-2 py-1 outline-none"
+                >
+                  {availableYears.map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex-grow min-h-[250px] flex items-end gap-1 sm:gap-2 justify-between pt-8 pb-2 relative">
+              {monthlyCounts.map((enrolledCount, index) => {
+                const inactiveCount = monthlyInactiveCounts[index];
+                return (
+                <div key={index} className="flex flex-col items-center flex-1 group relative">
+                  
+                  {/* Hover Tooltip */}
+                  <div className="absolute -top-14 opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none flex flex-col items-center border border-zinc-800 bg-zinc-950/90 backdrop-blur-md rounded-lg px-3 py-2 shadow-[0_0_20px_rgba(0,0,0,0.8)] z-20 transform group-hover:-translate-y-2 scale-95 group-hover:scale-100">
+                    <span className="text-[10px] font-black text-zinc-300 uppercase tracking-widest mb-1 pb-1 border-b border-zinc-800 w-full text-center">{monthNames[index]} {selectedYear}</span>
+                    <div className="flex gap-4">
+                      <div className="flex flex-col items-center">
+                        <span className="text-[14px] font-black text-emerald-500">{enrolledCount}</span>
+                        <span className="text-[8px] text-zinc-500 uppercase font-bold tracking-wider">Enrolled</span>
+                      </div>
+                      <div className="flex flex-col items-center">
+                        <span className="text-[14px] font-black text-red-500">{inactiveCount}</span>
+                        <span className="text-[8px] text-zinc-500 uppercase font-bold tracking-wider">Inactive</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="w-full max-w-[50px] flex items-end justify-center gap-[2px] h-48 relative">
+                    {/* Enrolled Bar */}
+                    <div className="w-1/2 h-full flex items-end justify-center bg-zinc-900/50 rounded-t border-b border-zinc-800 group-hover:bg-emerald-500/10 transition-colors duration-300 overflow-hidden">
+                      <div 
+                        className="w-full bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-sm transition-all duration-700 ease-out shadow-[0_0_10px_rgba(16,185,129,0.2)]" 
+                        style={{ height: `${maxMonthlyCount > 0 ? (enrolledCount / maxMonthlyCount) * 100 : 0}%`, minHeight: enrolledCount > 0 ? '4px' : '0' }}
+                      />
+                    </div>
+                    {/* Inactive Bar */}
+                    <div className="w-1/2 h-full flex items-end justify-center bg-zinc-900/50 rounded-t border-b border-zinc-800 group-hover:bg-red-500/10 transition-colors duration-300 overflow-hidden">
+                      <div 
+                        className="w-full bg-gradient-to-t from-red-600 to-red-400 rounded-t-sm transition-all duration-700 ease-out delay-75 shadow-[0_0_10px_rgba(239,68,68,0.2)]" 
+                        style={{ height: `${maxMonthlyCount > 0 ? (inactiveCount / maxMonthlyCount) * 100 : 0}%`, minHeight: inactiveCount > 0 ? '4px' : '0' }}
+                      />
+                    </div>
+                  </div>
+                  <span className="text-[9px] text-zinc-500 font-bold mt-3 uppercase tracking-widest group-hover:text-zinc-300 transition-colors">{monthNames[index]}</span>
+                </div>
+              )})}
             </div>
           </motion.div>
 
@@ -363,10 +434,10 @@ export default function DashboardPage() {
               <PlayCircle className="w-4 h-4 text-red-500" />
               <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-300">QUICK ADMINISTRATIVE ACTIONS</h3>
             </div>
-            
+
             <div className="space-y-3 flex-grow flex flex-col justify-center">
-              
-              <button 
+
+              <button
                 onClick={() => router.push("/members")}
                 className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
               >
@@ -380,7 +451,7 @@ export default function DashboardPage() {
                 <ArrowUpRight className="w-4 h-4 text-zinc-600" />
               </button>
 
-              <button 
+              <button
                 onClick={() => router.push("/users")}
                 className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
               >
@@ -394,7 +465,7 @@ export default function DashboardPage() {
                 <ArrowUpRight className="w-4 h-4 text-zinc-600" />
               </button>
 
-              <button 
+              <button
                 onClick={() => router.push("/roles")}
                 className="w-full bg-zinc-950/80 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/60 rounded-xl p-3 flex items-center justify-between text-zinc-300 hover:text-white transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
               >

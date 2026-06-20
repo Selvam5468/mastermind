@@ -255,6 +255,7 @@ class DietMaster(models.Model):
     )
     plan_name = models.CharField(max_length=100) # removed unique=True to allow duplicate custom names
     description = models.TextField(blank=True, null=True)
+    bmi_range = models.CharField(max_length=100, blank=True, null=True)
     is_template = models.BooleanField(default=True)
     member = models.ForeignKey(Member, on_delete=models.SET_NULL, null=True, blank=True, related_name='custom_diet_plans')
     calories_target = models.IntegerField(default=2000)
@@ -310,8 +311,19 @@ class DietMasterItem(models.Model):
         ('Evening Snack', 'Evening Snack'),
         ('Dinner', 'Dinner'),
     )
+    DAY_CHOICES = (
+        ('Mon', 'Mon'),
+        ('Tues', 'Tues'),
+        ('Wed', 'Wed'),
+        ('Thu', 'Thu'),
+        ('Fri', 'Fri'),
+        ('Sat', 'Sat'),
+        ('Sun', 'Sun'),
+        ('All Days', 'All Days'),
+    )
     diet_plan = models.ForeignKey(DietMaster, on_delete=models.CASCADE, related_name='items')
     food_item = models.ForeignKey(FoodItem, on_delete=models.CASCADE, related_name='diet_items')
+    day_of_week = models.CharField(max_length=20, choices=DAY_CHOICES, default='All Days')
     meal_type = models.CharField(max_length=30, choices=MEAL_CHOICES, default='Breakfast')
     quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1.0)
     calories = models.IntegerField(default=0)

@@ -107,84 +107,115 @@ def sync_all_users():
     for user_data in users_to_sync:
         emp_no = user_data['employeeNo']
         name = user_data['name']
-        
-        # Check if user exists on the Hikvision device using UserInfo search
-        search_url = f"{base_url}/AccessControl/UserInfo/Search?format=json"
-        search_payload = {
-            "UserInfoSearchCond": {
-                "searchID": f"sync_{emp_no}",
-                "searchResultPosition": 0,
-                "maxResults": 1,
-                "EmployeeNoList": [
-                    {"employeeNo": emp_no}
-                ]
-            }
-        }
-        
-        exists = False
-        try:
-            search_res = requests.post(search_url, json=search_payload, auth=auth, timeout=5)
-            if search_res.status_code == 200:
-                res_data = search_res.json()
-                search_ret = res_data.get("UserInfoSearchRet", {})
-                num_matches = search_ret.get("numOfMatches", 0)
-                if num_matches > 0:
-                    exists = True
-        except Exception as e:
-            logger.warning(f"Failed to query status of user {emp_no} on device: {str(e)}")
-            # If search fails, we'll try PUT first, fallback to POST
-            
-        # Standard ISAPI UserInfo payload
-        user_info_payload = {
-            "UserInfo": {
-                "employeeNo": emp_no,
-                "name": name,
-                "userType": "normal",
-                "Valid": {
-                    "enable": True,
-                    "beginTime": "2020-01-01T00:00:00",
-                    "endTime": "2035-12-31T23:59:59",
-                    "timeType": "local"
-                },
-                "doorRight": "1",
-                "RightPlan": [
-                    {
-                        "doorNo": 1,
-                        "planTemplateNo": "1"
-                    }
-                ]
-            }
-        }
-        
-        try:
-            if exists:
-                # Update existing user info on device
-                modify_url = f"{base_url}/AccessControl/UserInfo/Modify?format=json"
-                res = requests.put(modify_url, json=user_info_payload, auth=auth, timeout=5)
-                if res.status_code == 200:
-                    synced_count += 1
-                else:
-                    logger.error(f"Hikvision Modify user {emp_no} returned code {res.status_code}: {res.text}")
-            else:
-                # Create user info record on device
-                record_url = f"{base_url}/AccessControl/UserInfo/Record?format=json"
-                res = requests.post(record_url, json=user_info_payload, auth=auth, timeout=5)
-                if res.status_code == 200:
-                    synced_count += 1
-                elif res.status_code == 400 and "deviceUserAlreadyExist" in res.text:
-                    # Search failed to find them, but they exist. Fallback to Modify!
-                    modify_url = f"{base_url}/AccessControl/UserInfo/Modify?format=json"
-                    mod_res = requests.put(modify_url, json=user_info_payload, auth=auth, timeout=5)
-                    if mod_res.status_code == 200:
-                        synced_count += 1
-                    else:
-                        logger.error(f"Hikvision Modify (Fallback) user {emp_no} returned code {mod_res.status_code}: {mod_res.text}")
-                else:
-                    logger.error(f"Hikvision Record user {emp_no} returned code {res.status_code}: {res.text}")
-        except Exception as e:
-            logger.error(f"Error communicating user sync ({emp_no}) to Hikvision: {str(e)}")
+        if sync_single_user(emp_no, name, ip, port, auth):
+            synced_count += 1
             
     return synced_count
+
+def sync_single_user(emp_no, name, ip=None, port=None, auth=None):
+    """
+    Synchronize a single user to the Hikvision device.
+    """
+    if not ip or not port or not auth:
+        ip, port, username, password = get_device_config()
+        auth = HTTPDigestAuth(username, password)
+        
+    base_url = f"http://{ip}:{port}/ISAPI"
+    
+    # Check if user exists on the Hikvision device using UserInfo search
+    search_url = f"{base_url}/AccessControl/UserInfo/Search?format=json"
+    search_payload = {
+        "UserInfoSearchCond": {
+            "searchID": f"sync_{emp_no}",
+            "searchResultPosition": 0,
+            "maxResults": 1,
+            "EmployeeNoList": [
+                {"employeeNo": emp_no}
+            ]
+        }
+    }
+    
+    exists = False
+    try:
+        search_res = requests.post(search_url, json=search_payload, auth=auth, timeout=5)
+        if search_res.status_code == 401:
+            from requests.auth import HTTPBasicAuth
+            ip, port, username, password = get_device_config()
+            search_res = requests.post(search_url, json=search_payload, auth=HTTPBasicAuth(username, password), timeout=5)
+            
+        if search_res.status_code == 200:
+            res_data = search_res.json()
+            search_ret = res_data.get("UserInfoSearchRet", {})
+            num_matches = search_ret.get("numOfMatches", 0)
+            if num_matches > 0:
+                exists = True
+    except Exception as e:
+        logger.warning(f"Failed to query status of user {emp_no} on device: {str(e)}")
+        # If search fails, we'll try PUT first, fallback to POST
+        
+    # Standard ISAPI UserInfo payload
+    user_info_payload = {
+        "UserInfo": {
+            "employeeNo": emp_no,
+            "name": name,
+            "userType": "normal",
+            "Valid": {
+                "enable": True,
+                "beginTime": "2020-01-01T00:00:00",
+                "endTime": "2035-12-31T23:59:59",
+                "timeType": "local"
+            },
+            "doorRight": "1",
+            "RightPlan": [
+                {
+                    "doorNo": 1,
+                    "planTemplateNo": "1"
+                }
+            ]
+        }
+    }
+    
+    try:
+        from requests.auth import HTTPBasicAuth
+        ip, port, username, password = get_device_config()
+        
+        if exists:
+            # Update existing user info on device
+            modify_url = f"{base_url}/AccessControl/UserInfo/Modify?format=json"
+            res = requests.put(modify_url, json=user_info_payload, auth=auth, timeout=5)
+            if res.status_code == 401:
+                res = requests.put(modify_url, json=user_info_payload, auth=HTTPBasicAuth(username, password), timeout=5)
+                
+            if res.status_code == 200:
+                return True
+            else:
+                logger.error(f"Hikvision Modify user {emp_no} returned code {res.status_code}: {res.text}")
+        else:
+            # Create user info record on device
+            record_url = f"{base_url}/AccessControl/UserInfo/Record?format=json"
+            res = requests.post(record_url, json=user_info_payload, auth=auth, timeout=5)
+            if res.status_code == 401:
+                res = requests.post(record_url, json=user_info_payload, auth=HTTPBasicAuth(username, password), timeout=5)
+                
+            if res.status_code == 200:
+                return True
+            elif res.status_code == 400 and "deviceUserAlreadyExist" in res.text:
+                # Search failed to find them, but they exist. Fallback to Modify!
+                modify_url = f"{base_url}/AccessControl/UserInfo/Modify?format=json"
+                mod_res = requests.put(modify_url, json=user_info_payload, auth=auth, timeout=5)
+                if mod_res.status_code == 401:
+                    mod_res = requests.put(modify_url, json=user_info_payload, auth=HTTPBasicAuth(username, password), timeout=5)
+                    
+                if mod_res.status_code == 200:
+                    return True
+                else:
+                    logger.error(f"Hikvision Modify (Fallback) user {emp_no} returned code {mod_res.status_code}: {mod_res.text}")
+            else:
+                logger.error(f"Hikvision Record user {emp_no} returned code {res.status_code}: {res.text}")
+    except Exception as e:
+        logger.error(f"Error communicating user sync ({emp_no}) to Hikvision: {str(e)}")
+        
+    return False
 
 def process_biometric_punch(employee_no, time_str):
     """
@@ -340,22 +371,41 @@ def sync_attendance_logs():
     start_time = (now - timedelta(days=1)).strftime("%Y-%m-%dT00:00:00+08:00")
     end_time = now.strftime("%Y-%m-%dT23:59:59+08:00")
 
+    import time
+    search_id = str(int(time.time()))
     payload = {
         "AcsEventCond": {
-            "searchID": "1",
+            "searchID": search_id,
             "searchResultPosition": 0,
             "maxResults": 50,
-            "major": 0,
-            "minor": 0,
+            "major": 5,
+            "minor": 38,
             "startTime": start_time,
             "endTime": end_time
         }
     }
 
     try:
-        # standard post without session, as session priming or caching can cause 401s
-        response = requests.post(url, json=payload, auth=auth, timeout=10)
+        url = f"http://{ip}:{port}/ISAPI/AccessControl/AcsEvent?format=json"
         
+        import json
+        payload_str = json.dumps(payload)
+        
+        headers = {"Content-Type": "application/json"}
+        
+        # We use a Session to prime the auth, preventing the payload-less 401 body issue
+        session = requests.Session()
+        session.auth = auth
+        session.get(f"http://{ip}:{port}/ISAPI/System/deviceInfo?format=json", timeout=5)
+        
+        # Send raw JSON string with explicit headers
+        response = session.post(url, data=payload_str, headers=headers, timeout=10)
+        
+        # Fallback to Basic Auth if Digest fails
+        if response.status_code == 401:
+            from requests.auth import HTTPBasicAuth
+            response = requests.post(url, data=payload_str, headers=headers, auth=HTTPBasicAuth(username, password), timeout=10)
+            
         if response.status_code != 200:
             logger.error(f"Hikvision AcsEvent search returned code {response.status_code}: {response.text}")
             return 0

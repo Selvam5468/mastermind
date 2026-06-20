@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Plus, Search, Edit2, Eye, Trash2, X, Apple, 
-  ClipboardList, Copy, User, ChevronRight, Info, AlertCircle
+  ClipboardList, Copy, User, ChevronRight, ChevronDown, Info, AlertCircle
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
@@ -37,7 +37,9 @@ interface DietItem {
   food_name?: string;
   food_classification?: string;
   food_unit_type?: string;
+  food_serving_quantity?: string | number;
   meal_type: "Breakfast" | "Lunch" | "Evening Snack" | "Dinner";
+  day_of_week?: string;
   quantity: string;
   calories?: number;
   carbs?: string;
@@ -52,6 +54,7 @@ interface DietPlan {
   is_template: boolean;
   member: number | null;
   member_name?: string;
+  bmi_range?: string;
   calories_target: number;
   protein_grams: number;
   carbs_grams: number;
@@ -113,6 +116,7 @@ export default function PrepareDietChartPage() {
   // Form Fields
   const [planName, setPlanName] = useState("");
   const [description, setDescription] = useState("");
+  const [bmiRange, setBmiRange] = useState("");
   const [isTemplate, setIsTemplate] = useState(true);
   const [associatedMember, setAssociatedMember] = useState("");
   const [status, setStatus] = useState<"Active" | "Inactive">("Active");
@@ -121,9 +125,15 @@ export default function PrepareDietChartPage() {
   const [builderItems, setBuilderItems] = useState<DietItem[]>([]);
 
   // Individual item adder inputs
-  const [addMealType, setAddMealType] = useState<"Breakfast" | "Lunch" | "Evening Snack" | "Dinner">("Breakfast");
   const [addFoodId, setAddFoodId] = useState("");
   const [addQuantity, setAddQuantity] = useState("1");
+  const [selectedDays, setSelectedDays] = useState<string[]>([]);
+  const [selectedSessions, setSelectedSessions] = useState<string[]>([]);
+  const [targetCalories, setTargetCalories] = useState<string>("");
+
+  const [foodSearch, setFoodSearch] = useState("");
+  const [foodFilter, setFoodFilter] = useState<"All"|"Veg"|"Non-Veg">("All");
+  const [isFoodDropdownOpen, setIsFoodDropdownOpen] = useState(false);
 
   const fetchData = async () => {
     try {
@@ -247,27 +257,37 @@ export default function PrepareDietChartPage() {
 
   // Recompute macros state helper
   const computeMacroTotals = (items: DietItem[]) => {
-    let caloriesTotal = 0;
-    let carbsTotal = 0;
-    let proteinTotal = 0;
-    let fatTotal = 0;
+    const days = ["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    let totalCal = 0;
+    let totalCarb = 0;
+    let totalPro = 0;
+    let totalFat = 0;
+    let activeDaysCount = 0;
 
-    items.forEach(item => {
-      const food = foods.find(f => f.id === item.food_item);
-      if (food) {
-        const qty = parseFloat(item.quantity) || 0;
-        caloriesTotal += Math.round(food.calories * qty);
-        carbsTotal += parseFloat(food.carbs) * qty;
-        proteinTotal += parseFloat(food.protein) * qty;
-        fatTotal += parseFloat(food.fat) * qty;
+    days.forEach(day => {
+      const dayItems = items.filter(i => i.day_of_week === day || i.day_of_week === "All Days");
+      if (dayItems.length > 0) {
+        activeDaysCount++;
+        dayItems.forEach(item => {
+          const food = foods.find(f => f.id === item.food_item);
+          if (food) {
+            const qty = parseFloat(item.quantity) || 0;
+            totalCal += Math.round(food.calories * qty);
+            totalCarb += parseFloat(food.carbs) * qty;
+            totalPro += parseFloat(food.protein) * qty;
+            totalFat += parseFloat(food.fat) * qty;
+          }
+        });
       }
     });
 
+    const divisor = activeDaysCount > 0 ? activeDaysCount : 1;
+
     return {
-      calories: caloriesTotal,
-      carbs: carbsTotal.toFixed(1),
-      protein: proteinTotal.toFixed(1),
-      fat: fatTotal.toFixed(1)
+      calories: Math.round(totalCal / divisor),
+      carbs: (totalCarb / divisor).toFixed(1),
+      protein: (totalPro / divisor).toFixed(1),
+      fat: (totalFat / divisor).toFixed(1)
     };
   };
 
@@ -277,25 +297,33 @@ export default function PrepareDietChartPage() {
     setSelectedPlan(null);
     setPlanName("");
     setDescription("");
+    setBmiRange("");
     setIsTemplate(true);
     setAssociatedMember("");
     setStatus("Active");
     setBuilderItems([]);
     setAddFoodId(foods.length > 0 ? foods[0].id.toString() : "");
     setAddQuantity("1");
+    setSelectedDays([]);
+    setSelectedSessions([]);
+    setTargetCalories("");
     setPanelMode("create");
   };
 
   const handleOpenEdit = (plan: DietPlan) => {
     setSelectedPlan(plan);
     setPlanName(plan.plan_name);
-    setDescription(plan.description);
+    setDescription(plan.description || "");
+    setBmiRange(plan.bmi_range || "");
     setIsTemplate(plan.is_template);
     setAssociatedMember(plan.member ? plan.member.toString() : "");
     setStatus(plan.status);
     setBuilderItems(plan.items || []);
     setAddFoodId(foods.length > 0 ? foods[0].id.toString() : "");
     setAddQuantity("1");
+    setSelectedDays([]);
+    setSelectedSessions([]);
+    setTargetCalories(plan.calories_target ? plan.calories_target.toString() : "");
     setPanelMode("edit");
   };
 
@@ -304,42 +332,75 @@ export default function PrepareDietChartPage() {
     setPanelMode("view");
   };
 
-  // Copy/Customize template action
   const handleCloneTemplate = (plan: DietPlan) => {
     setSelectedPlan(null);
     setPlanName(`${plan.plan_name} (Copy)`);
-    setDescription(plan.description);
-    setIsTemplate(false); // Default to member-customized plan
+    setDescription(plan.description || "");
+    setBmiRange(plan.bmi_range || "");
+    setIsTemplate(false);
     setAssociatedMember("");
     setStatus("Active");
     setBuilderItems(plan.items || []);
     setAddFoodId(foods.length > 0 ? foods[0].id.toString() : "");
     setAddQuantity("1");
+    setSelectedDays([]);
+    setSelectedSessions([]);
+    setTargetCalories(plan.calories_target ? plan.calories_target.toString() : "");
     setPanelMode("create");
     showToast("Template copied to builder. Customize member & meal values.", "success");
   };
 
-  // Builder functions
   const handleAddFoodToBuilder = () => {
     if (!addFoodId) {
       showToast("Select a food item first.", "error");
       return;
     }
+    if (selectedDays.length === 0 || selectedSessions.length === 0) {
+      showToast("Select at least one day and one session.", "error");
+      return;
+    }
     const food = foods.find(f => f.id === parseInt(addFoodId));
     if (!food) return;
 
-    const newItem: DietItem = {
-      food_item: food.id,
-      food_name: food.name,
-      food_classification: food.classification,
-      food_unit_type: food.unit_type,
-      meal_type: addMealType,
-      quantity: parseFloat(addQuantity).toFixed(2)
-    };
+    const target = parseInt(targetCalories);
+    if (!isNaN(target) && target > 0) {
+      const qty = parseFloat(addQuantity) || 1.0;
+      const addedCalsPerDay = Math.round(food.calories * qty) * selectedSessions.length;
 
-    setBuilderItems([...builderItems, newItem]);
-    setAddQuantity("1");
-    showToast(`Added ${food.name} to ${addMealType}.`, "success");
+      for (const day of selectedDays) {
+        const dayItems = builderItems.filter(i => i.day_of_week === day || i.day_of_week === "All Days");
+        const currentDayCals = dayItems.reduce((sum, item) => {
+          const f = foods.find(x => x.id === item.food_item);
+          return sum + (f ? Math.round(f.calories * parseFloat(item.quantity)) : 0);
+        }, 0);
+
+        if (currentDayCals + addedCalsPerDay > target) {
+          showToast(`Cannot add food: Exceeds target calories of ${target} kcal on ${day}.`, "error");
+          return;
+        }
+      }
+    }
+
+    const newItems: DietItem[] = [];
+    selectedDays.forEach(day => {
+      selectedSessions.forEach(session => {
+        newItems.push({
+          food_item: food.id,
+          food_name: food.name,
+          food_classification: food.classification,
+          food_unit_type: food.unit_type,
+          food_serving_quantity: food.serving_quantity,
+          meal_type: session as "Breakfast" | "Lunch" | "Evening Snack" | "Dinner",
+          day_of_week: day,
+          quantity: addQuantity
+        });
+      });
+    });
+
+    setBuilderItems([...builderItems, ...newItems]);
+    showToast(`Added ${food.name} to selected sessions.`, "success");
+    setSelectedDays([]);
+    setSelectedSessions([]);
   };
 
   const handleRemoveFoodFromBuilder = (index: number) => {
@@ -357,12 +418,15 @@ export default function PrepareDietChartPage() {
     const payload = {
       plan_name: planName,
       description,
+      bmi_range: bmiRange,
       is_template: isTemplate,
       member: isTemplate ? null : (associatedMember ? parseInt(associatedMember) : null),
       status,
+      calories_target: targetCalories ? parseInt(targetCalories) : undefined,
       items: builderItems.map(item => ({
         food_item: item.food_item,
         meal_type: item.meal_type,
+        day_of_week: item.day_of_week || "All Days",
         quantity: parseFloat(item.quantity)
       }))
     };
@@ -392,7 +456,12 @@ export default function PrepareDietChartPage() {
         fetchData();
         setPanelMode(null);
       } else {
-        const errors = await res.json();
+        let errors;
+        try {
+          errors = await res.json();
+        } catch (e) {
+          errors = `Server Error (${res.status}): Diet Plan could not be saved.`;
+        }
         showToast(formatApiErrors(errors) || "Failed to commit diet chart.", "error");
       }
     } catch (err) {
@@ -422,10 +491,11 @@ export default function PrepareDietChartPage() {
           id: Date.now(),
           plan_name: planName,
           description,
+          bmi_range: bmiRange,
           is_template: isTemplate,
           member: isTemplate ? null : (associatedMember ? parseInt(associatedMember) : null),
           member_name: memberObj ? `${memberObj.first_name} ${memberObj.last_name}` : undefined,
-          calories_target: computed.calories,
+          calories_target: targetCalories ? parseInt(targetCalories) : computed.calories,
           protein_grams: parseInt(computed.protein),
           carbs_grams: parseInt(computed.carbs),
           fats_grams: parseInt(computed.fat),
@@ -439,10 +509,11 @@ export default function PrepareDietChartPage() {
           ...p,
           plan_name: planName,
           description,
+          bmi_range: bmiRange,
           is_template: isTemplate,
           member: isTemplate ? null : (associatedMember ? parseInt(associatedMember) : null),
           member_name: memberObj ? `${memberObj.first_name} ${memberObj.last_name}` : undefined,
-          calories_target: computed.calories,
+          calories_target: targetCalories ? parseInt(targetCalories) : computed.calories,
           protein_grams: parseInt(computed.protein),
           carbs_grams: parseInt(computed.carbs),
           fats_grams: parseInt(computed.fat),
@@ -664,40 +735,44 @@ export default function PrepareDietChartPage() {
 
       </main>
 
-      {/* Sliding Drawer */}
+      {/* Sliding Drawer & Popup Modal */}
       <AnimatePresence>
         {panelMode && (
-          <div className="fixed inset-0 z-50 flex justify-end">
+          <div className={`fixed inset-0 z-50 flex ${panelMode === "view" ? "items-center justify-center p-4 sm:p-6" : "justify-end"}`}>
             <motion.div 
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.6 }}
+              animate={{ opacity: panelMode === "view" ? 0.4 : 0.6 }}
               exit={{ opacity: 0 }}
               onClick={() => setPanelMode(null)}
-              className="absolute inset-0 bg-black"
+              className={`absolute inset-0 bg-black ${panelMode === "view" ? "backdrop-blur-sm" : ""}`}
             />
 
             <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="w-full max-w-[540px] h-full bg-zinc-950 border-l border-zinc-900 relative z-10 flex flex-col shadow-[20px_0_50px_rgba(0,0,0,0.9)]"
+              initial={panelMode === "view" ? { opacity: 0, scale: 0.95, y: 20 } : { x: "100%" }}
+              animate={panelMode === "view" ? { opacity: 1, scale: 1, y: 0 } : { x: 0 }}
+              exit={panelMode === "view" ? { opacity: 0, scale: 0.95, y: 20 } : { x: "100%" }}
+              transition={panelMode === "view" ? { duration: 0.2 } : { type: "spring", stiffness: 300, damping: 30 }}
+              className={
+                panelMode === "view"
+                  ? "w-full max-w-[900px] max-h-[95vh] bg-white rounded-2xl shadow-2xl relative z-10 flex flex-col overflow-hidden"
+                  : "w-full max-w-[540px] h-full bg-zinc-950 border-l border-zinc-900 relative z-10 flex flex-col shadow-[20px_0_50px_rgba(0,0,0,0.9)]"
+              }
             >
               
               {/* Header */}
-              <div className="p-6 border-b border-zinc-900 flex justify-between items-center bg-black/40">
+              <div className={`p-6 flex justify-between items-center shrink-0 ${panelMode === "view" ? "bg-white border-b border-gray-100" : "bg-black/40 border-b border-zinc-900"}`}>
                 <div>
-                  <span className="text-[8px] text-zinc-500 tracking-[0.25em] font-bold block uppercase mb-1">
+                  <span className={`text-[8px] tracking-[0.25em] font-bold block uppercase mb-1 ${panelMode === "view" ? "text-gray-400" : "text-zinc-500"}`}>
                     {panelMode === "create" ? "INGEST PLAN" : panelMode === "edit" ? "COMMIT MATRIX" : "NUTRITION DOSSIER"}
                   </span>
-                  <h3 className="text-lg font-black tracking-widest text-white uppercase">
+                  <h3 className={`text-xl font-black tracking-widest uppercase ${panelMode === "view" ? "text-slate-900 font-serif" : "text-white"}`}>
                     {panelMode === "create" ? "PREPARE DIET CHART" : panelMode === "edit" ? "EDIT DIET CHART" : `${selectedPlan?.plan_name}`}
                   </h3>
                 </div>
 
                 <button 
                   onClick={() => setPanelMode(null)}
-                  className="text-zinc-500 hover:text-white p-2 rounded-lg hover:bg-zinc-900 transition-colors cursor-pointer"
+                  className={`p-2 rounded-lg transition-colors cursor-pointer ${panelMode === "view" ? "text-gray-400 hover:text-slate-700 hover:bg-gray-100" : "text-zinc-500 hover:text-white hover:bg-zinc-900"}`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -711,95 +786,123 @@ export default function PrepareDietChartPage() {
                   /* Dossier detail view */
                   <div className="space-y-6 font-sans">
                     
-                    <div className="flex items-center gap-4 bg-zinc-900/30 border border-zinc-900 rounded-xl p-4">
-                      <div className="w-14 h-14 rounded-lg bg-black border border-amber-500/60 shadow-[0_0_15px_rgba(245,158,11,0.2)] flex items-center justify-center text-xl font-bold text-amber-500">
+                    <div className="flex items-center gap-4 bg-white border border-gray-100 shadow-sm rounded-xl p-4">
+                      <div className="w-14 h-14 rounded-lg bg-orange-50 border border-amber-200 flex items-center justify-center text-xl font-bold text-red-500">
                         <ClipboardList className="w-6 h-6" />
                       </div>
                       <div>
-                        <span className="text-xs text-red-500 font-bold block tracking-wider mb-0.5">{selectedPlan.is_template ? "Standard Template" : "Custom Member Copy"}</span>
-                        <h4 className="text-base font-bold text-white uppercase">{selectedPlan.plan_name}</h4>
+                        <span className="text-[10px] text-red-500 font-bold block tracking-wider mb-0.5">{selectedPlan.is_template ? "Standard Template" : "Custom Member Copy"}</span>
+                        <h4 className="text-xl font-bold text-slate-900 uppercase font-serif">{selectedPlan.plan_name}</h4>
                       </div>
                     </div>
 
-                    <div className="bg-zinc-900/10 border border-zinc-900/60 p-4 rounded-lg">
-                      <span className="text-[8px] text-zinc-500 tracking-wider uppercase block mb-1">Plan Description</span>
-                      <p className="text-xs text-zinc-300 font-medium leading-relaxed uppercase">{selectedPlan.description || "No description provided."}</p>
+                    <div className="bg-[#f2f4f6] p-4 rounded-lg">
+                      <span className="text-[8px] text-gray-500 tracking-wider uppercase block mb-1">Plan Description</span>
+                      <p className="text-xs text-slate-500 font-bold leading-relaxed uppercase">{selectedPlan.description || "No description provided."}</p>
                     </div>
 
-                    {selectedPlan.member_name && (
-                      <div className="bg-zinc-900/30 border border-zinc-900 p-4 rounded-lg flex items-center gap-3">
-                        <User className="w-4 h-4 text-red-500" />
+                    {selectedPlan.bmi_range && (
+                      <div className="bg-[#f2f4f6] p-4 rounded-lg flex items-center gap-3 border-l-4 border-amber-500">
+                        <Info className="w-4 h-4 text-amber-500" />
                         <div>
-                          <span className="text-[7px] text-zinc-500 uppercase tracking-widest block">Assigned Member Link</span>
-                          <span className="text-xs font-bold text-zinc-200 uppercase">{selectedPlan.member_name}</span>
+                          <span className="text-[7px] text-gray-500 uppercase tracking-widest block">Target BMI Range</span>
+                          <span className="text-xs font-bold text-slate-800 uppercase">{selectedPlan.bmi_range}</span>
                         </div>
                       </div>
                     )}
 
-                    {/* Meal Schedules */}
-                    <div className="space-y-4">
-                      <h4 className="text-[10px] text-red-500 font-bold tracking-[0.25em] uppercase border-b border-zinc-900 pb-2 pl-1">MEAL SCHEDULING DETAILS</h4>
-                      
-                      {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map(mealType => {
-                        const mealItems = selectedPlan.items?.filter(item => item.meal_type === mealType) || [];
-                        if (mealItems.length === 0) return null;
-                        
-                        return (
-                          <div key={mealType} className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-4 space-y-2">
-                            <span className="text-xs font-black text-amber-500 uppercase tracking-widest block border-b border-zinc-900 pb-1.5">{mealType}</span>
-                            
-                            <div className="space-y-2.5 pl-1">
-                              {mealItems.map((item, idx) => (
-                                <div key={idx} className="flex justify-between items-center text-xs">
-                                  <div>
-                                    <span className="font-bold text-zinc-200 uppercase block">{item.food_name}</span>
-                                    <span className="text-[9px] text-zinc-500 block uppercase mt-0.5">Quantity: {parseFloat(item.quantity || "1")} {item.food_unit_type}</span>
-                                  </div>
-
-                                  <div className="flex gap-4 font-mono text-[10px] text-zinc-400">
-                                    <span className="text-amber-500 font-semibold">{item.calories} kcal</span>
-                                    <span>P: {parseFloat(item.protein || "0")}g</span>
-                                    <span>C: {parseFloat(item.carbs || "0")}g</span>
-                                    <span>F: {parseFloat(item.fat || "0")}g</span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {selectedPlan.member_name && (
+                      <div className="bg-[#f2f4f6] p-4 rounded-lg flex items-center gap-3">
+                        <User className="w-4 h-4 text-red-500" />
+                        <div>
+                          <span className="text-[7px] text-gray-500 uppercase tracking-widest block">Assigned Member Link</span>
+                          <span className="text-xs font-bold text-slate-800 uppercase">{selectedPlan.member_name}</span>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Total Yield Summary card */}
-                    <div className="bg-zinc-900/30 border border-red-500/15 p-5 rounded-xl space-y-4 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)]">
-                      <h4 className="text-[10px] text-red-500 font-bold tracking-[0.25em] uppercase border-b border-zinc-900 pb-2">TOTAL DAILY MACRO COUNTS</h4>
+                    <div className="bg-[#9ca3af] p-5 rounded-xl space-y-4 shadow-sm relative overflow-hidden">
+                      <h4 className="text-[10px] text-[#ef4444] font-bold tracking-[0.25em] uppercase border-b border-gray-500/30 pb-2 relative z-10">NUTRITIONAL YIELD PER DAY</h4>
                       
-                      <div className="grid grid-cols-4 gap-2 text-center">
-                        <div className="bg-zinc-950 p-3 rounded-lg border border-zinc-900">
-                          <span className="text-[8px] text-zinc-500 block uppercase">CALORIES</span>
-                          <span className="text-sm font-bold text-amber-500 block mt-1 font-mono">{selectedPlan.calories_target}</span>
-                          <span className="text-[7px] text-zinc-600 block mt-0.5">kcal</span>
+                      <div className="flex justify-around text-center relative z-10 mt-4 mb-2">
+                        <div className="flex flex-col items-center">
+                          <span className="text-[8px] text-[#6b7280] block uppercase font-bold tracking-wider mb-1">CALORIES</span>
+                          <span className="text-sm font-bold text-[#ef4444] block">{selectedPlan.calories_target} kcal</span>
                         </div>
-                        <div className="bg-zinc-950 p-3 rounded-lg border border-zinc-900">
-                          <span className="text-[8px] text-zinc-500 block uppercase">PROTEIN</span>
-                          <span className="text-sm font-bold text-zinc-200 block mt-1 font-mono">{selectedPlan.protein_grams}</span>
-                          <span className="text-[7px] text-zinc-600 block mt-0.5">grams</span>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[8px] text-[#6b7280] block uppercase font-bold tracking-wider mb-1">PROTEIN</span>
+                          <span className="text-sm font-bold text-slate-800 block">{selectedPlan.protein_grams}g</span>
                         </div>
-                        <div className="bg-zinc-950 p-3 rounded-lg border border-zinc-900">
-                          <span className="text-[8px] text-zinc-500 block uppercase">CARBS</span>
-                          <span className="text-sm font-bold text-zinc-200 block mt-1 font-mono">{selectedPlan.carbs_grams}</span>
-                          <span className="text-[7px] text-zinc-600 block mt-0.5">grams</span>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[8px] text-[#6b7280] block uppercase font-bold tracking-wider mb-1">CARBS</span>
+                          <span className="text-sm font-bold text-slate-800 block">{selectedPlan.carbs_grams}g</span>
                         </div>
-                        <div className="bg-zinc-950 p-3 rounded-lg border border-zinc-900">
-                          <span className="text-[8px] text-zinc-500 block uppercase">FAT</span>
-                          <span className="text-sm font-bold text-zinc-200 block mt-1 font-mono">{selectedPlan.fats_grams}</span>
-                          <span className="text-[7px] text-zinc-600 block mt-0.5">grams</span>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[8px] text-[#6b7280] block uppercase font-bold tracking-wider mb-1">FAT</span>
+                          <span className="text-sm font-bold text-slate-800 block">{selectedPlan.fats_grams}g</span>
                         </div>
                       </div>
                     </div>
 
+                    {/* Meal Schedules */}
+                    <div className="space-y-4">
+                      
+                      {/* Visual Monthly Diet Chart Table based on User Reference */}
+                      <div className="mt-4 mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                        <div className="bg-slate-50 py-8 text-center border-b border-slate-200 relative overflow-hidden">
+                          {/* Decorative soft flares */}
+                          <div className="absolute top-0 left-0 w-32 h-32 bg-amber-100/50 rounded-full blur-[40px] -translate-x-1/2 -translate-y-1/2"></div>
+                          <div className="absolute bottom-0 right-0 w-32 h-32 bg-indigo-100/50 rounded-full blur-[40px] translate-x-1/2 translate-y-1/2"></div>
+                          
+                          <h2 className="text-4xl font-serif text-slate-800 tracking-wider relative z-10 font-black uppercase drop-shadow-sm leading-tight">
+                            Monthly Diet<br />Chart
+                          </h2>
+                        </div>
+                        
+                        <div className="overflow-x-auto p-4 bg-white">
+                          <table className="w-full text-center border-collapse shadow-xl min-w-[500px]">
+                            <thead>
+                              <tr className="bg-white text-slate-500 text-[11px] uppercase tracking-widest font-bold">
+                                <th className="border border-slate-200 p-3.5 w-[15%]">Day</th>
+                                <th className="border border-slate-200 p-3.5 w-[20%]">Breakfast</th>
+                                <th className="border border-slate-200 p-3.5 w-[20%]">Lunch</th>
+                                <th className="border border-slate-200 p-3.5 w-[25%]">Snack</th>
+                                <th className="border border-slate-200 p-3.5 w-[20%]">Dinner</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+                                <tr key={day} className="text-slate-700 text-[11px] sm:text-xs font-semibold">
+                                  <td className="bg-slate-50 border border-slate-200 p-3 font-black uppercase text-slate-700">{day}</td>
+                                  <td className="bg-amber-50 border border-amber-200 p-3 text-amber-900">
+                                    {selectedPlan.items?.filter(i => i.meal_type === "Breakfast" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                      selectedPlan.items.filter(i => i.meal_type === "Breakfast" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i, idx) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-amber-700 mt-0.5">({parseFloat(i.food_serving_quantity as string) || parseFloat(i.quantity)} {i.food_unit_type || 'Serving'})</span></div>)
+                                    ) : <span className="text-amber-300">-</span>}
+                                  </td>
+                                  <td className="bg-emerald-50 border border-emerald-200 p-3 text-emerald-900">
+                                    {selectedPlan.items?.filter(i => i.meal_type === "Lunch" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                      selectedPlan.items.filter(i => i.meal_type === "Lunch" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i, idx) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-emerald-700 mt-0.5">({parseFloat(i.food_serving_quantity as string) || parseFloat(i.quantity)} {i.food_unit_type || 'Serving'})</span></div>)
+                                    ) : <span className="text-emerald-300">-</span>}
+                                  </td>
+                                  <td className="bg-rose-50 border border-rose-200 p-3 text-rose-900">
+                                    {selectedPlan.items?.filter(i => i.meal_type === "Evening Snack" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                      selectedPlan.items.filter(i => i.meal_type === "Evening Snack" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i, idx) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-rose-700 mt-0.5">({parseFloat(i.food_serving_quantity as string) || parseFloat(i.quantity)} {i.food_unit_type || 'Serving'})</span></div>)
+                                    ) : <span className="text-rose-300">-</span>}
+                                  </td>
+                                  <td className="bg-indigo-50 border border-indigo-200 p-3 text-indigo-900">
+                                    {selectedPlan.items?.filter(i => i.meal_type === "Dinner" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                      selectedPlan.items.filter(i => i.meal_type === "Dinner" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i, idx) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-indigo-700 mt-0.5">({parseFloat(i.food_serving_quantity as string) || parseFloat(i.quantity)} {i.food_unit_type || 'Serving'})</span></div>)
+                                    ) : <span className="text-indigo-300">-</span>}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-
                 ) : (
                   
                   /* Interactive Form Builder */
@@ -819,15 +922,39 @@ export default function PrepareDietChartPage() {
                         />
                       </div>
 
-                      <div className="space-y-1.5">
-                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">PLAN DESCRIPTION</label>
-                        <textarea
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
-                          placeholder="Outline the rules/instructions for this dietary schedule..."
-                          rows={2}
-                          className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] resize-none"
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TARGET BMI RANGE</label>
+                          <input
+                            type="text"
+                            value={bmiRange}
+                            onChange={(e) => setBmiRange(e.target.value)}
+                            placeholder="e.g. 18.5 - 24.9 (Normal)"
+                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TARGET CALORIES</label>
+                          <input
+                            type="number"
+                            value={targetCalories}
+                            onChange={(e) => setTargetCalories(e.target.value)}
+                            placeholder="e.g. 2500"
+                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">PLAN DESCRIPTION</label>
+                          <textarea
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            placeholder="Outline rules..."
+                            rows={1}
+                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] resize-none"
+                          />
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">
@@ -881,95 +1008,188 @@ export default function PrepareDietChartPage() {
                       <span className="text-[9px] text-red-500 tracking-[0.25em] font-black block uppercase pl-0.5">MEAL SCHEDULER BUILDER</span>
 
                       {/* Adder Form */}
-                      <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-4 space-y-3">
+                      <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-4 space-y-4">
                         <span className="text-[9px] text-zinc-500 tracking-wider uppercase block">Add food item to plan</span>
-                        
-                        <div className="grid grid-cols-2 gap-3">
-                          <select
-                            value={addMealType}
-                            onChange={(e) => setAddMealType(e.target.value as any)}
-                            className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg outline-none cursor-pointer"
-                          >
-                            <option value="Breakfast">Breakfast</option>
-                            <option value="Lunch">Lunch</option>
-                            <option value="Evening Snack">Evening Snack</option>
-                            <option value="Dinner">Dinner</option>
-                          </select>
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 relative z-40">
+                          <div className="sm:col-span-10 relative">
+                            <div 
+                              className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg cursor-pointer text-zinc-300 flex justify-between items-center h-full"
+                              onClick={() => setIsFoodDropdownOpen(!isFoodDropdownOpen)}
+                            >
+                              <span className="truncate pr-2">{addFoodId ? foods.find(f => f.id.toString() === addFoodId)?.name : "Select Food Item..."}</span>
+                              <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" />
+                            </div>
+                            
+                            {isFoodDropdownOpen && (
+                              <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl flex flex-col overflow-hidden">
+                                <div className="p-2 border-b border-zinc-800">
+                                  <input 
+                                    type="text" 
+                                    placeholder="Search food..." 
+                                    value={foodSearch} 
+                                    onChange={e => setFoodSearch(e.target.value)} 
+                                    className="w-full bg-zinc-900 border border-zinc-700 text-xs px-2 py-1.5 rounded outline-none text-zinc-300"
+                                    onClick={e => e.stopPropagation()}
+                                  />
+                                </div>
+                                <div className="overflow-y-auto max-h-48 custom-scrollbar">
+                                  {foods.filter(f => {
+                                    if (foodSearch && !f.name.toLowerCase().includes(foodSearch.toLowerCase())) return false;
+                                    return true;
+                                  }).map(f => (
+                                    <div 
+                                      key={f.id} 
+                                      className="px-3 py-2 text-xs text-zinc-300 hover:bg-amber-500 hover:text-white cursor-pointer"
+                                      onClick={() => {
+                                        setAddFoodId(f.id.toString());
+                                        setIsFoodDropdownOpen(false);
+                                        setFoodSearch("");
+                                      }}
+                                    >
+                                      {f.name} ({parseFloat(f.serving_quantity)} {f.unit_type})
+                                    </div>
+                                  ))}
+                                  {foods.filter(f => {
+                                    if (foodSearch && !f.name.toLowerCase().includes(foodSearch.toLowerCase())) return false;
+                                    return true;
+                                  }).length === 0 && (
+                                    <div className="px-3 py-2 text-xs text-zinc-500">No foods found.</div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
 
-                          <select
-                            value={addFoodId}
-                            onChange={(e) => setAddFoodId(e.target.value)}
-                            className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg outline-none cursor-pointer"
-                          >
-                            <option value="">Select Food Item...</option>
-                            {foods.map(f => (
-                              <option key={f.id} value={f.id}>
-                                {f.name} ({parseFloat(f.serving_quantity)} {f.unit_type})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="flex gap-3">
                           <input
                             type="number"
-                            step="0.01"
+                            min="0.1"
+                            step="0.1"
                             value={addQuantity}
                             onChange={(e) => setAddQuantity(e.target.value)}
-                            placeholder="Servings (e.g. 1, 1.5)"
-                            className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg outline-none font-mono"
+                            placeholder="Quantity"
+                            className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg outline-none text-zinc-300"
                           />
+                        </div>
+
+                        <div className="space-y-3">
+                          <span className="text-[9px] text-zinc-500 tracking-wider uppercase block">Select Days</span>
+                          <div className="flex flex-wrap gap-3">
+                            {["All Days", "Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => (
+                              <label key={day} className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={day === "All Days" ? selectedDays.length === 7 : selectedDays.includes(day)}
+                                  onChange={(e) => {
+                                    if (day === "All Days") {
+                                      if (e.target.checked) {
+                                        setSelectedDays(["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+                                      } else {
+                                        setSelectedDays([]);
+                                      }
+                                    } else {
+                                      if (e.target.checked) {
+                                        setSelectedDays(prev => [...prev, day]);
+                                      } else {
+                                        setSelectedDays(prev => prev.filter(d => d !== day));
+                                      }
+                                    }
+                                  }}
+                                  className="accent-amber-500 w-3.5 h-3.5"
+                                />
+                                {day}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <span className="text-[9px] text-zinc-500 tracking-wider uppercase block">Select Sessions</span>
+                          <div className="flex flex-wrap gap-3">
+                            {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map(session => (
+                              <label key={session} className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedSessions.includes(session)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedSessions(prev => [...prev, session]);
+                                    } else {
+                                      setSelectedSessions(prev => prev.filter(s => s !== session));
+                                    }
+                                  }}
+                                  className="accent-amber-500 w-3.5 h-3.5"
+                                />
+                                {session}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex">
                           <button
                             type="button"
                             onClick={handleAddFoodToBuilder}
-                            className="bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-xs px-5 py-2.5 rounded-lg uppercase tracking-wider shrink-0 cursor-pointer"
+                            className="w-full bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-xs px-5 py-2.5 rounded-lg uppercase tracking-wider cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all"
                           >
                             ADD ITEM
                           </button>
                         </div>
                       </div>
 
-                      {/* Display added foods grouped by meal */}
-                      <div className="space-y-3 mt-4">
-                        {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map(mealType => {
-                          const mealItems = builderItems.filter(item => item.meal_type === mealType);
-                          if (mealItems.length === 0) return null;
+                      {/* Display added foods in a Grid Table */}
+                      <div className="mt-6 overflow-x-auto bg-zinc-950 border border-zinc-900 rounded-xl">
+                        <table className="w-full text-center text-xs">
+                          <thead>
+                            <tr className="bg-zinc-900/50 text-zinc-500 text-[10px] uppercase tracking-widest font-bold">
+                              <th className="border-b border-r border-zinc-900 p-3 w-[15%]">Day</th>
+                              <th className="border-b border-r border-zinc-900 p-3 w-[21%]">Breakfast</th>
+                              <th className="border-b border-r border-zinc-900 p-3 w-[21%]">Lunch</th>
+                              <th className="border-b border-r border-zinc-900 p-3 w-[21%]">Evening Snack</th>
+                              <th className="border-b border-zinc-900 p-3 w-[21%]">Dinner</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => {
+                              const dayItems = builderItems.filter(i => i.day_of_week === day || i.day_of_week === "All Days");
+                              if (dayItems.length === 0) return null;
 
-                          return (
-                            <div key={mealType} className="bg-zinc-900/10 border border-zinc-900/60 rounded-xl p-3.5 space-y-2">
-                              <span className="text-xs font-bold text-amber-500 uppercase tracking-widest block border-b border-zinc-900 pb-1">{mealType}</span>
-                              <div className="space-y-2">
-                                {builderItems.map((item, idx) => {
-                                  if (item.meal_type !== mealType) return null;
+                              return (
+                                <tr key={day} className="border-b border-zinc-900/50 last:border-0 text-zinc-300">
+                                  <td className="border-r border-zinc-900 p-3 font-bold uppercase text-amber-500">{day}</td>
                                   
-                                  const food = foods.find(f => f.id === item.food_item);
-                                  const qty = parseFloat(item.quantity) || 1.0;
-                                  const cal = food ? Math.round(food.calories * qty) : 0;
-
-                                  return (
-                                    <div key={idx} className="flex justify-between items-center text-xs py-0.5 bg-black/10 rounded px-2">
-                                      <div>
-                                        <span className="font-bold text-zinc-300 uppercase">{item.food_name || food?.name}</span>
-                                        <span className="text-[8px] text-zinc-500 ml-2 uppercase">({qty} servings)</span>
+                                  {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map((meal, mIdx) => (
+                                    <td key={meal} className={`p-3 ${mIdx < 3 ? 'border-r border-zinc-900' : ''}`}>
+                                      <div className="flex flex-col gap-2">
+                                        {dayItems.filter(i => i.meal_type === meal).map((i, idx) => {
+                                          const food = foods.find(f => f.id === i.food_item);
+                                          const indexInBuilder = builderItems.findIndex(bi => bi === i);
+                                          return (
+                                            <div key={idx} className="bg-zinc-900/40 p-2 rounded relative group text-left">
+                                              <span className="font-bold block text-[10px] text-zinc-200">{i.food_name || food?.name}</span>
+                                              <span className="text-[9px] text-zinc-500 block">
+                                                Qty: {i.quantity} x {i.food_serving_quantity || food?.serving_quantity} {i.food_unit_type || food?.unit_type}
+                                              </span>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleRemoveFoodFromBuilder(indexInBuilder)}
+                                                className="absolute top-1 right-1 text-red-500/50 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                              >
+                                                <X className="w-3 h-3" />
+                                              </button>
+                                            </div>
+                                          );
+                                        })}
+                                        {dayItems.filter(i => i.meal_type === meal).length === 0 && (
+                                          <span className="text-zinc-700">-</span>
+                                        )}
                                       </div>
-                                      
-                                      <div className="flex items-center gap-3">
-                                        <span className="font-mono text-amber-500">{cal} kcal</span>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRemoveFoodFromBuilder(idx)}
-                                          className="text-red-500 hover:text-red-400 hover:bg-red-950/20 p-1 rounded cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
+                                    </td>
+                                  ))}
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
 

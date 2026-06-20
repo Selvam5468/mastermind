@@ -142,17 +142,25 @@ class DietMasterItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = DietMasterItem
         fields = '__all__'
-        read_only_fields = ('diet_plan',)
+        read_only_fields = ('diet_plan', 'calories', 'carbs', 'protein', 'fat')
 
 class DietMasterSerializer(serializers.ModelSerializer):
     items = DietMasterItemSerializer(many=True, required=False)
-    member_name = serializers.CharField(source='member.__str__', read_only=True)
 
     class Meta:
         model = DietMaster
         fields = '__all__'
+        read_only_fields = ('calories_target', 'protein_grams', 'carbs_grams', 'fats_grams')
+
+    member_name = serializers.SerializerMethodField()
+
+    def get_member_name(self, obj):
+        if obj.member:
+            return f"{obj.member.first_name} {obj.member.last_name}"
+        return None
 
     def create(self, validated_data):
+        validated_data.pop('items', None)
         # Extract raw items array from request context
         items_data = self.context.get('request').data.get('items', [])
         diet_plan = DietMaster.objects.create(**validated_data)
@@ -180,6 +188,7 @@ class DietMasterSerializer(serializers.ModelSerializer):
             DietMasterItem.objects.create(
                 diet_plan=diet_plan,
                 food_item=food,
+                day_of_week=item_data.get('day_of_week', 'All Days'),
                 meal_type=item_data.get('meal_type', 'Breakfast'),
                 quantity=qty,
                 calories=cal,
@@ -197,8 +206,10 @@ class DietMasterSerializer(serializers.ModelSerializer):
         return diet_plan
 
     def update(self, instance, validated_data):
+        validated_data.pop('items', None)
         instance.plan_name = validated_data.get('plan_name', instance.plan_name)
         instance.description = validated_data.get('description', instance.description)
+        instance.bmi_range = validated_data.get('bmi_range', instance.bmi_range)
         instance.is_template = validated_data.get('is_template', instance.is_template)
         instance.member = validated_data.get('member', instance.member)
         instance.status = validated_data.get('status', instance.status)
@@ -230,6 +241,7 @@ class DietMasterSerializer(serializers.ModelSerializer):
                 DietMasterItem.objects.create(
                     diet_plan=instance,
                     food_item=food,
+                    day_of_week=item_data.get('day_of_week', 'All Days'),
                     meal_type=item_data.get('meal_type', 'Breakfast'),
                     quantity=qty,
                     calories=cal,

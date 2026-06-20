@@ -7,6 +7,8 @@ class ApiConfig(AppConfig):
     name = 'api'
 
     def ready(self):
+        import api.signals
+        
         # Prevent the thread from spawning in the watcher process when autoreload is enabled
         # It should ONLY run in the main worker process (where RUN_MAIN is 'true')
         if os.environ.get('RUN_MAIN', None) != 'true':
@@ -19,7 +21,7 @@ class ApiConfig(AppConfig):
         
         sync_thread = threading.Thread(
             target=start_continuous_sync, 
-            kwargs={'interval_seconds': 5}, 
+            kwargs={'interval_seconds': 15}, 
             daemon=True
         )
         sync_thread.start()

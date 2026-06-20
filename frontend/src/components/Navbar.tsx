@@ -161,12 +161,7 @@ export default function Navbar() {
           icon: <Calendar className="w-3.5 h-3.5" />,
           visible: user?.role === "Trainer" || (user?.role !== "Member" && (hasAccess("Diet Management/Diet Assignment") || hasAccess("Diet Management")), true),
         },
-        {
-          name: "Diet Reports",
-          href: "/diet-reports",
-          icon: <TrendingUp className="w-3.5 h-3.5" />,
-          visible: user?.role === "Trainer" || (user?.role !== "Member" && (hasAccess("Diet Management/Diet Reports") || hasAccess("Diet Management")), true),
-        },
+
       ]
     },
     {
@@ -349,9 +344,10 @@ export default function Navbar() {
       </div>
 
       {/* Lower Row: Tabler-inspired sub-navigation links */}
-      <div className="w-full bg-zinc-950 border-t border-zinc-900/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex space-x-1 h-12 items-end">
+      <div className="w-full bg-zinc-950 border-t border-zinc-900/60 h-12 relative z-40">
+        <div className="overflow-x-auto pb-[400px] pointer-events-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-w-max pointer-events-auto">
+            <div className="flex space-x-1 h-12 items-end">
 
             {navItems.map((item, idx) => {
               if (!item.visible) return null;
@@ -426,6 +422,7 @@ export default function Navbar() {
 
           </div>
         </div>
+      </div>
       </div>
 
     </nav>

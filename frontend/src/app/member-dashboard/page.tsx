@@ -57,7 +57,7 @@ export default function MemberDashboard() {
       if (res.ok) {
         const data = await res.json();
         setMember(data);
-        fetchDashboardData(memberId);
+        fetchDashboardData(memberId, data);
       } else {
         console.error("Failed to fetch member details");
         setLoading(false);
@@ -68,7 +68,7 @@ export default function MemberDashboard() {
     }
   };
 
-  const fetchDashboardData = async (memberId: number) => {
+  const fetchDashboardData = async (memberId: number, memberDetails: any) => {
     setLoading(true);
     try {
       // 1. Memberships
@@ -91,6 +91,7 @@ export default function MemberDashboard() {
         setDues(myDues);
       }
 
+      let hasAssignedDiet = false;
       // 3. Diet Assignment
       const dietAssignRes = await fetch("http://127.0.0.1:8000/api/diet-assignments/");
       if (dietAssignRes.ok) {
@@ -111,6 +112,38 @@ export default function MemberDashboard() {
           if (dietPlanRes.ok) {
             const dietDetails = await dietPlanRes.json();
             setDietPlanDetails(dietDetails);
+            hasAssignedDiet = true;
+          }
+        }
+      }
+
+      // 3.5 Fallback: Auto-assign Diet Plan based on BMI Range
+      if (!hasAssignedDiet && memberDetails) {
+        const memberHeight = parseFloat(memberDetails.height) / 100; // cm to m
+        const memberWeight = parseFloat(memberDetails.weight); // kg
+        const memberBmi = memberHeight && memberWeight ? memberWeight / (memberHeight * memberHeight) : null;
+
+        if (memberBmi) {
+          const allDietsRes = await fetch("http://127.0.0.1:8000/api/diets/");
+          if (allDietsRes.ok) {
+            const allDiets = await allDietsRes.json();
+            
+            const recommendedPlan = allDiets.find((d: any) => {
+              if (!d.bmi_range || d.status !== "Active" || !d.is_template) return false;
+              // Extract min and max numbers from bmi_range string
+              const nums = d.bmi_range.match(/\d+(\.\d+)?/g);
+              if (nums && nums.length >= 2) {
+                const min = parseFloat(nums[0]);
+                const max = parseFloat(nums[1]);
+                return memberBmi >= min && memberBmi <= max;
+              }
+              return false;
+            });
+
+            if (recommendedPlan) {
+              setDietPlanDetails(recommendedPlan);
+              setAssignedDiet({ notes: `Automatically recommended diet chart based on your BMI (${memberBmi.toFixed(1)}).` });
+            }
           }
         }
       }
@@ -408,35 +441,48 @@ export default function MemberDashboard() {
                     )}
                   </div>
 
-                  {/* Meal schedules grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {Object.entries(mealGroups).map(([mealType, items]) => (
-                      <div 
-                        key={mealType}
-                        className="bg-zinc-950/60 border border-zinc-900/80 rounded-xl p-4 space-y-2.5 font-sans"
-                      >
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-red-500 font-serif border-b border-zinc-900 pb-1">
-                          {mealType}
-                        </h4>
-                        
-                        <div className="space-y-2 max-h-[140px] overflow-y-auto pr-0.5 scrollbar-thin">
-                          {items.map((item: any, idx: number) => (
-                            <div key={item.id || idx} className="text-xs flex justify-between items-start text-zinc-300">
-                              <div>
-                                <span className="font-bold text-zinc-100 block">{item.food_name}</span>
-                                <span className="text-[9px] text-zinc-500 block uppercase tracking-wide">
-                                  Qty: {parseFloat(item.quantity).toFixed(0)} {item.food_unit_type} // {item.food_classification}
-                                </span>
-                              </div>
-                              <span className="text-[10px] text-zinc-400 font-mono mt-0.5">{item.calories} kcal</span>
-                            </div>
+                  {/* Visual Monthly Diet Chart Table */}
+                  <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                    <div className="overflow-x-auto p-4 bg-white">
+                      <table className="w-full text-center border-collapse shadow-sm min-w-[500px]">
+                        <thead>
+                          <tr className="bg-white text-slate-500 text-[11px] uppercase tracking-widest font-bold">
+                            <th className="border border-slate-200 p-3.5 w-[15%]">Day</th>
+                            <th className="border border-slate-200 p-3.5 w-[20%]">Breakfast</th>
+                            <th className="border border-slate-200 p-3.5 w-[20%]">Lunch</th>
+                            <th className="border border-slate-200 p-3.5 w-[25%]">Snack</th>
+                            <th className="border border-slate-200 p-3.5 w-[20%]">Dinner</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+                            <tr key={day} className="text-slate-700 text-[11px] sm:text-xs font-semibold">
+                              <td className="bg-slate-50 border border-slate-200 p-3 font-black uppercase text-slate-700">{day}</td>
+                              <td className="bg-amber-50 border border-amber-200 p-3 text-amber-900">
+                                {dietPlanDetails.items?.filter((i: any) => i.meal_type === "Breakfast" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                  dietPlanDetails.items.filter((i: any) => i.meal_type === "Breakfast" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i: any, idx: number) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-amber-700 mt-0.5">({parseFloat(i.quantity).toFixed(0)} {i.food_unit_type || 'Serving'})</span></div>)
+                                ) : <span className="text-amber-300">-</span>}
+                              </td>
+                              <td className="bg-emerald-50 border border-emerald-200 p-3 text-emerald-900">
+                                {dietPlanDetails.items?.filter((i: any) => i.meal_type === "Lunch" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                  dietPlanDetails.items.filter((i: any) => i.meal_type === "Lunch" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i: any, idx: number) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-emerald-700 mt-0.5">({parseFloat(i.quantity).toFixed(0)} {i.food_unit_type || 'Serving'})</span></div>)
+                                ) : <span className="text-emerald-300">-</span>}
+                              </td>
+                              <td className="bg-rose-50 border border-rose-200 p-3 text-rose-900">
+                                {dietPlanDetails.items?.filter((i: any) => i.meal_type === "Evening Snack" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                  dietPlanDetails.items.filter((i: any) => i.meal_type === "Evening Snack" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i: any, idx: number) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-rose-700 mt-0.5">({parseFloat(i.quantity).toFixed(0)} {i.food_unit_type || 'Serving'})</span></div>)
+                                ) : <span className="text-rose-300">-</span>}
+                              </td>
+                              <td className="bg-indigo-50 border border-indigo-200 p-3 text-indigo-900">
+                                {dietPlanDetails.items?.filter((i: any) => i.meal_type === "Dinner" && (i.day_of_week === day || i.day_of_week === "All Days")).length ? (
+                                  dietPlanDetails.items.filter((i: any) => i.meal_type === "Dinner" && (i.day_of_week === day || i.day_of_week === "All Days")).map((i: any, idx: number) => <div key={idx} className="mb-2 leading-snug flex flex-col items-center"><span className="font-bold">{i.food_name}</span><span className="text-[9px] font-medium opacity-80 text-indigo-700 mt-0.5">({parseFloat(i.quantity).toFixed(0)} {i.food_unit_type || 'Serving'})</span></div>)
+                                ) : <span className="text-indigo-300">-</span>}
+                              </td>
+                            </tr>
                           ))}
-                          {items.length === 0 && (
-                            <p className="text-[10px] text-zinc-600 uppercase tracking-widest text-center py-4">No foods scheduled</p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               ) : (
