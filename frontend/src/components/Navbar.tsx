@@ -233,10 +233,10 @@ export default function Navbar() {
       subItems: [
         // For Trainers / Admins
         {
-          name: "Workout Plans",
+          name: user?.role === "Member" ? "My Workout Plan" : "Workout Plans",
           href: "/workouts/plans",
           icon: <ClipboardList className="w-3.5 h-3.5" />,
-          visible: user?.role !== "Member" && (hasAccess("Workout Management") || true),
+          visible: user?.role === "Member" || (user?.role !== "Member" && (hasAccess("Workout Management") || true)),
         },
         {
           name: "Exercise Library",
@@ -271,6 +271,12 @@ export default function Navbar() {
       icon: <Settings className="w-[18px] h-[18px]" />,
       visible: user?.role !== "Trainer" && user?.role !== "Member" && hasAccess("Dashboard"),
     },
+    {
+      name: "Studio Site",
+      href: "/website",
+      icon: <Code className="w-[18px] h-[18px]" />,
+      visible: true,
+    },
   ];
 
   return (
@@ -281,20 +287,19 @@ export default function Navbar() {
 
         {/* Brand Group */}
         <Link href="/dashboard" className="flex items-center gap-3 group">
-          <div className="relative w-10 h-10 rounded-full border border-red-500/80 shadow-[0_0_15px_rgba(255,0,60,0.4)] flex items-center justify-center bg-black transition-all duration-500 group-hover:border-red-400 group-hover:shadow-[0_0_25px_rgba(255,0,60,0.6)] group-hover:-translate-y-0.5 overflow-hidden">
-            <div className="absolute inset-0 bg-red-500/10 rounded-full animate-ping opacity-20 z-0"></div>
-            <img 
-              src="/Logo.png" 
-              alt="MU-FI Logo" 
-              className="w-full h-full object-cover rounded-full transition-all duration-500 group-hover:scale-110 group-hover:rotate-6 relative z-10" 
+          <div className="relative w-10 h-10 border border-red-500/30 flex items-center justify-center bg-black transition-all duration-500 group-hover:border-red-400/60 overflow-hidden rounded-full">
+            <img
+              src="/Logo.png"
+              alt="Muscle Fitness MU-Fi Logo"
+              className="w-full h-full object-cover shrink-0 select-none"
             />
           </div>
           <div className="flex flex-col justify-center">
-            <span className="font-black text-xl tracking-[0.25em] bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-red-300 uppercase transition-all duration-500 group-hover:tracking-[0.3em]">
-              MU-FI
+            <span className="font-headline text-lg text-white uppercase tracking-tighter transition-all duration-500">
+              Muscle Fitness MU-Fi
             </span>
-            <span className="text-[8px] text-zinc-500 block tracking-[0.3em] font-semibold mt-0.5 transition-colors duration-500 group-hover:text-red-400">
-              MUSCLE FITNESS
+            <span className="text-[8px] text-[#ff535b] block tracking-[0.25em] font-semibold mt-0.5 transition-colors duration-500">
+              REDEFINING FITNESS
             </span>
           </div>
         </Link>

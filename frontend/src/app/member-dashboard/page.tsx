@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   User, Calendar, CreditCard, Apple, MessageSquare, Plus, AlertCircle, 
-  Clock, Bell, CheckCircle, Info, Sparkles, Send, RefreshCw, Flame, Check
+  Clock, Bell, CheckCircle, Info, Sparkles, Send, RefreshCw, Flame, Check,
+  Dumbbell, Play
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 
@@ -19,6 +20,8 @@ export default function MemberDashboard() {
   const [dues, setDues] = useState<any[]>([]);
   const [assignedDiet, setAssignedDiet] = useState<any>(null);
   const [dietPlanDetails, setDietPlanDetails] = useState<any>(null);
+  const [assignedWorkout, setAssignedWorkout] = useState<any>(null);
+  const [workoutPlanDetails, setWorkoutPlanDetails] = useState<any>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [queries, setQueries] = useState<any[]>([]);
   const [trainers, setTrainers] = useState<any[]>([]);
@@ -144,6 +147,21 @@ export default function MemberDashboard() {
               setDietPlanDetails(recommendedPlan);
               setAssignedDiet({ notes: `Automatically recommended diet chart based on your BMI (${memberBmi.toFixed(1)}).` });
             }
+          }
+        }
+      }
+
+      // 3.8 Workout Assignment & Plan details
+      const workoutAssignRes = await fetch("http://127.0.0.1:8000/api/workout-assignments/");
+      if (workoutAssignRes.ok) {
+        const allAssignments = await workoutAssignRes.json();
+        const assignment = allAssignments.find((a: any) => a.member === memberId);
+        if (assignment) {
+          setAssignedWorkout(assignment);
+          const planRes = await fetch(`http://127.0.0.1:8000/api/workout-plans/${assignment.plan}/`);
+          if (planRes.ok) {
+            const planDetails = await planRes.json();
+            setWorkoutPlanDetails(planDetails);
           }
         }
       }
@@ -388,6 +406,86 @@ export default function MemberDashboard() {
                 <div className="border border-dashed border-zinc-800 rounded-xl p-8 text-center text-zinc-500">
                   <AlertCircle className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
                   <p className="text-xs uppercase tracking-wider">No active membership assigned. Contact desk to enroll.</p>
+                </div>
+              )}
+            </div>
+
+            {/* MY WORKOUT ROUTINE CARD */}
+            <div className="glassmorphism rounded-2xl border border-zinc-900 p-6 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-[1.5px] bg-gradient-to-r from-amber-500 to-transparent" />
+              <div className="flex justify-between items-start mb-6">
+                <div>
+                  <h2 className="text-lg font-bold tracking-wider uppercase text-zinc-200">
+                    My Workout Routine
+                  </h2>
+                  <p className="text-[10px] text-zinc-500 tracking-wider uppercase mt-0.5">
+                    Your assigned customized exercise schedules & routine focus
+                  </p>
+                </div>
+                <Dumbbell className="w-6 h-6 text-amber-500" />
+              </div>
+
+              {workoutPlanDetails ? (
+                <div className="space-y-6">
+                  {/* Plan Info Bar */}
+                  <div className="bg-zinc-950/80 border border-zinc-900 rounded-xl p-4 font-sans">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-xs font-bold text-zinc-300 uppercase font-serif tracking-wider flex items-center gap-1.5">
+                        <Dumbbell className="w-4 h-4 text-amber-500 animate-pulse animate-duration-1000" /> {workoutPlanDetails.name}
+                      </span>
+                      <div className="flex gap-2">
+                        <span className="text-[10px] bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded font-bold uppercase border border-amber-500/20">{workoutPlanDetails.difficulty}</span>
+                        <span className="text-[10px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded font-bold uppercase">{workoutPlanDetails.duration_weeks} Weeks</span>
+                      </div>
+                    </div>
+                    {workoutPlanDetails.description && (
+                      <p className="text-xs text-zinc-400 mt-2 line-clamp-2">
+                        {workoutPlanDetails.description}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Weekly Routine focus table / cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+                    {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => {
+                      const daySchedule = workoutPlanDetails.schedules?.find(
+                        (s: any) => s.day_of_week.toLowerCase() === day.toLowerCase()
+                      );
+                      const isRestDay = !daySchedule;
+                      return (
+                        <div key={day} className={`p-2.5 rounded-lg border text-center font-sans ${
+                          isRestDay 
+                            ? "bg-zinc-950/30 border-zinc-900/60 text-zinc-600" 
+                            : "bg-amber-500/5 border-amber-500/20 text-zinc-200"
+                        }`}>
+                          <span className="text-[9px] uppercase tracking-wider font-bold block opacity-60">{day.substring(0, 3)}</span>
+                          <span className="text-[10px] font-bold block mt-1 line-clamp-1 uppercase">
+                            {isRestDay ? "Rest" : daySchedule.title}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex justify-end gap-3 mt-4">
+                    <button
+                      onClick={() => router.push("/workouts/today")}
+                      className="bg-amber-500 hover:bg-amber-600 text-black px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-black" /> Start Today's Workout
+                    </button>
+                    <button
+                      onClick={() => router.push("/workouts/plans")}
+                      className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                    >
+                      View Full Plan
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border border-dashed border-zinc-800 rounded-xl p-8 text-center text-zinc-500">
+                  <Dumbbell className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
+                  <p className="text-xs uppercase tracking-wider">No active workout plan assigned. Please consult with your trainer.</p>
                 </div>
               )}
             </div>

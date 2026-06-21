@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { User, Lock, Dumbbell, AlertCircle, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import ThreeCanvas from "@/components/ThreeCanvas";
@@ -164,6 +165,16 @@ export default function LoginPage() {
 
       {/* 2. Interactive HTML Overlay */}
       <div className="absolute inset-0 z-10 w-full h-full flex flex-col items-center justify-center p-4">
+        {/* Visit Studio Site (Top Right) */}
+        <div className="absolute top-6 right-6 z-20 pointer-events-auto">
+          <Link
+            href="/website"
+            className="px-4 py-2 border border-zinc-800 hover:border-red-500/50 hover:bg-red-950/10 rounded-lg text-xs font-semibold text-zinc-400 hover:text-red-500 uppercase tracking-widest transition-all duration-300 flex items-center gap-1.5 cursor-pointer bg-black/40 backdrop-blur-sm"
+          >
+            <span>Visit Studio Site</span>
+            <Dumbbell className="w-3.5 h-3.5" />
+          </Link>
+        </div>
 
         {/* Title Group - Glides up and scales down once Intro concludes */}
         <motion.div
@@ -189,20 +200,27 @@ export default function LoginPage() {
           </motion.div>
 
           {/* Shimmering Metallic Title */}
-          <h1 className="metallic-text text-4xl md:text-6xl font-black uppercase tracking-[0.25em] leading-tight select-none">
-            MUSCLE FITNESS
-            <br />
-            <span className="tracking-[0.42em]">STUDIO</span>
-          </h1>
+          <div className="flex flex-col items-center gap-3">
+            <img
+              src="/Logo.png"
+              alt="Muscle Fitness MU-Fi Logo"
+              className="w-16 h-16 object-contain select-none animate-pulse"
+            />
+            <h1 className="metallic-text text-4xl md:text-6xl font-black uppercase tracking-[0.25em] leading-tight select-none">
+              MUSCLE FITNESS
+              <br />
+              <span className="tracking-[0.38em]">MU-FI</span>
+            </h1>
+          </div>
 
           {/* Subtitle emerging from ring */}
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 1.2, duration: 1.5 }}
-            className="mt-4 text-xs font-light text-zinc-400/70 tracking-[0.6em] uppercase"
+            className="mt-4 text-xs font-bold text-[#ff535b] tracking-[0.3em] uppercase"
           >
-            THE SUPREME PHYSICAL CONQUEST
+            REDEFINING FITNESS
           </motion.p>
         </motion.div>
 
