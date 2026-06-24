@@ -26,7 +26,7 @@ import requests
 
 try:
     ip, port, username, password = get_device_config()
-    auth = HTTPDigestAuth(username, password)
+    auth = HTTPDigestAuth("admin", "Musele@2026")
     url = f"http://{ip}:{port}/ISAPI/AccessControl/AcsEvent?format=json"
 
     payload1 = {

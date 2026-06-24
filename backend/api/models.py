@@ -209,7 +209,31 @@ class MembershipDue(models.Model):
         db_table = 'membership_dues'
 
     def __str__(self):
-        return f"Due for {self.membership.member.first_name} - {self.amount_due} ({self.status})"
+        return f"{self.membership.member.first_name} - {self.due_date} ({self.status})"
+
+class PersonalTrainingAssignment(models.Model):
+    STATUS_CHOICES = (
+        ('Active', 'Active'),
+        ('Expired', 'Expired'),
+        ('Cancelled', 'Cancelled'),
+    )
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='pt_assignments')
+    trainer = models.ForeignKey('Trainer', on_delete=models.CASCADE, related_name='pt_trainees')
+    start_date = models.DateField()
+    end_date = models.DateField()
+    amount_total = models.DecimalField(max_digits=10, decimal_places=2)
+    amount_paid = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
+    payment_status = models.CharField(max_length=20, default='Pending') # 'Pending', 'Partial', 'Paid'
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'personal_training_assignments'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.member.first_name} assigned to {self.trainer.first_name}"
 
 class OfferMaster(models.Model):
     STATUS_CHOICES = (
@@ -859,3 +883,102 @@ class MemberBodyMeasurement(models.Model):
     def __str__(self):
         return f"{self.member.first_name} - {self.date} ({self.weight_kg}kg)"
 
+# ---------------------------------------------------------
+# WEBSITE MANAGEMENT MODULE MODELS
+# ---------------------------------------------------------
+
+class WebsiteSetting(models.Model):
+    gym_name = models.CharField(max_length=200, default="Muscle Fitness Studio")
+    address = models.TextField(default="No. 4 & 5, ICICI Bank Building, Mosque Street, Sarathy Nagar, Saidapet, Chennai, Tamil Nadu – 600015")
+    google_maps_link = models.TextField(default="https://maps.google.com/maps?vet=10CAAQoqAOahcKEwjQ0OKO2J2VAxUAAAAAHQAAAAAQDA")
+    phone = models.CharField(max_length=50, default="+91 98411 17337")
+    email = models.EmailField(default="musclefitness@gmail.com")
+    facebook_link = models.URLField(blank=True, null=True)
+    instagram_link = models.URLField(blank=True, null=True)
+    twitter_link = models.URLField(blank=True, null=True)
+    announcement_text = models.CharField(max_length=500, blank=True, null=True, help_text="Text for the scrolling marquee")
+    is_announcement_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'website_settings'
+
+    def __str__(self):
+        return self.gym_name
+
+class WebsiteBanner(models.Model):
+    MEDIA_CHOICES = (
+        ('Image', 'Image'),
+        ('Video', 'Video'),
+    )
+    title = models.CharField(max_length=200, blank=True, null=True)
+    subtitle = models.TextField(blank=True, null=True)
+    media_type = models.CharField(max_length=20, choices=MEDIA_CHOICES, default='Image')
+    media_url = models.TextField() # Base64 or URL
+    order = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'website_banners'
+        ordering = ['order', '-created_at']
+
+    def __str__(self):
+        return self.title if self.title else f"Banner {self.id}"
+
+class WebsiteGallery(models.Model):
+    MEDIA_CHOICES = (
+        ('Image', 'Image'),
+        ('Video', 'Video'),
+    )
+    title = models.CharField(max_length=200, blank=True, null=True)
+    media_type = models.CharField(max_length=20, choices=MEDIA_CHOICES, default='Image')
+    media_url = models.TextField() # Base64 or URL
+    order = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'website_gallery'
+        ordering = ['order', '-created_at']
+
+    def __str__(self):
+        return self.title if self.title else f"Gallery Media {self.id}"
+
+class WebsiteTestimonial(models.Model):
+    member_name = models.CharField(max_length=150)
+    role = models.CharField(max_length=100, blank=True, null=True, default="Member")
+    review = models.TextField()
+    rating = models.IntegerField(default=5) # 1 to 5
+    profile_picture = models.TextField(blank=True, null=True) # Base64 or URL
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'website_testimonials'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.member_name} - {self.rating} Stars"
+
+class WebsiteEnquiry(models.Model):
+    STATUS_CHOICES = (
+        ('New', 'New'),
+        ('Read', 'Read'),
+        ('Replied', 'Replied'),
+        ('Closed', 'Closed'),
+    )
+    full_name = models.CharField(max_length=150)
+    mobile_number = models.CharField(max_length=20)
+    email = models.EmailField()
+    subject = models.CharField(max_length=250)
+    message = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='New')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'website_enquiries'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.full_name} - {self.subject} ({self.status})"

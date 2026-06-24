@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { motion } from "framer-motion";
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ArrowDown, Mail, Phone, MapPin, ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -20,6 +20,73 @@ import MagneticButton from "@/components/website/MagneticButton";
 
 export default function WebsitePage() {
   const router = useRouter();
+  
+  // State for dynamic content
+  const [settings, setSettings] = useState<any>(null);
+  const [trainers, setTrainers] = useState<any[]>([]);
+  const [packages, setPackages] = useState<any[]>([]);
+  const [testimonials, setTestimonials] = useState<any[]>([]);
+  const [banners, setBanners] = useState<any[]>([]);
+  const [gallery, setGallery] = useState<any[]>([]);
+  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+  
+  useEffect(() => {
+    const fetchWebsiteData = async () => {
+      try {
+        const [settingsRes, trainersRes, packagesRes, testimonialsRes, bannersRes, galleryRes] = await Promise.all([
+          fetch("http://127.0.0.1:8000/api/website-settings/"),
+          fetch("http://127.0.0.1:8000/api/trainers/"),
+          fetch("http://127.0.0.1:8000/api/packages/"),
+          fetch("http://127.0.0.1:8000/api/website-testimonials/"),
+          fetch("http://127.0.0.1:8000/api/website-banners/"),
+          fetch("http://127.0.0.1:8000/api/website-gallery/")
+        ]);
+        
+        if (settingsRes.ok) {
+          const data = await settingsRes.json();
+          if (data.length > 0) setSettings(data[0]);
+        }
+        
+        if (bannersRes.ok) {
+          const data = await bannersRes.json();
+          setBanners(data.filter((b: any) => b.is_active));
+        }
+        
+        if (trainersRes.ok) {
+          const data = await trainersRes.json();
+          setTrainers(data);
+        }
+
+        if (packagesRes.ok) {
+          const data = await packagesRes.json();
+          setPackages(data);
+        }
+
+        if (testimonialsRes.ok) {
+          const data = await testimonialsRes.json();
+          setTestimonials(data);
+        }
+
+        if (galleryRes.ok) {
+          const data = await galleryRes.json();
+          setGallery(data);
+        }
+      } catch (err) {
+        console.error("Failed to load website data", err);
+      }
+    };
+    
+    fetchWebsiteData();
+  }, []);
+
+  useEffect(() => {
+    if (banners.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentBannerIndex((prev) => (prev + 1) % banners.length);
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [banners]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -53,11 +120,26 @@ export default function WebsitePage() {
 
       {/* 1. HERO SECTION (Continuous 3D Scene + Overlaid Kinetic Type) */}
       <section className="relative w-full min-h-screen flex items-center justify-center overflow-hidden">
-        {/* React Three Fiber Canvas Background */}
-        <HeroCanvas />
+        {/* Dynamic Banner Background OR Fallback Canvas */}
+        {banners.length > 0 ? (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentBannerIndex}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1 }}
+              className="absolute inset-0 z-0"
+            >
+              <img src={banners[currentBannerIndex].media_url} alt="Hero Banner" className="w-full h-full object-cover" />
+            </motion.div>
+          </AnimatePresence>
+        ) : (
+          <HeroCanvas />
+        )}
 
         {/* Cinematic Black Vignette Overlays */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0C] via-transparent to-black/40 pointer-events-none z-0" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0C] via-black/50 to-black/40 pointer-events-none z-0" />
         <div className="absolute inset-0 bg-radial-vignette pointer-events-none z-0" />
 
         {/* Content Overlay */}
@@ -68,39 +150,13 @@ export default function WebsitePage() {
             animate="visible"
             className="space-y-6 md:space-y-8"
           >
-            {/* Shimmering Badge */}
+            {/* Action Buttons Only (Wording Removed) */}
             <motion.div
               variants={itemVariants}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-[0.25em] text-[#ffb3b1]"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
-              <span>EST. 2026 // KINETIC LABORATORY</span>
-            </motion.div>
-
-            {/* Huge Headline */}
-            <motion.h1
-              variants={itemVariants}
-              className="text-5xl md:text-8xl lg:text-[110px] font-black uppercase leading-[0.9] tracking-tighter text-white font-headline"
-            >
-              FORGED IN <br />
-              <span className="text-[#ffb3b1] block md:inline-block">IRON & SWEAT</span>
-            </motion.h1>
-
-            {/* Sub-headline */}
-            <motion.p
-              variants={itemVariants}
-              className="text-xs md:text-sm text-zinc-400 font-light tracking-[0.3em] uppercase max-w-md mx-auto leading-relaxed"
-            >
-              NO GIMMICKS. NO ACCIDENTAL GAINS. JUST SCIENTIFIC CONDITIONING FOR HIGH-PERFORMANCE ATHLETES.
-            </motion.p>
-
-            {/* Action Buttons */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-4"
+              className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-[60vh]"
             >
               <MagneticButton
-                onClick={() => router.push("/")}
+                onClick={() => router.push("/dashboard")}
                 className="bg-[#ffb3b1] text-black hover:bg-white font-bold text-xs uppercase tracking-[0.2em] py-4 px-10 rounded-xl"
               >
                 Access Portal
@@ -109,7 +165,7 @@ export default function WebsitePage() {
                 onClick={() => {
                   document.getElementById("programs")?.scrollIntoView({ behavior: "smooth" });
                 }}
-                className="border border-white/10 text-zinc-300 hover:text-white hover:bg-white/5 font-bold text-xs uppercase tracking-[0.2em] py-4 px-10 rounded-xl transition-colors cursor-pointer"
+                className="border border-white/10 text-zinc-300 hover:text-white hover:bg-white/5 font-bold text-xs uppercase tracking-[0.2em] py-4 px-10 rounded-xl transition-colors cursor-pointer backdrop-blur-sm"
               >
                 Explore Warfare
               </button>
@@ -118,28 +174,31 @@ export default function WebsitePage() {
         </div>
 
         {/* Scroll indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-zinc-600 animate-bounce pointer-events-none">
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-zinc-400 animate-bounce pointer-events-none z-10">
           <span className="text-[9px] uppercase tracking-widest font-bold font-headline">Scroll</span>
           <ArrowDown className="w-3.5 h-3.5 text-[#ffb3b1]" />
         </div>
       </section>
 
       {/* 2. MANIFESTO STRIP */}
-      <ManifestMarquee />
+      <ManifestMarquee 
+        announcementText={settings?.announcement_text} 
+        isActive={settings ? settings.is_announcement_active : true} 
+      />
 
       {/* 3. PROGRAMS (Horizontal scroll-jacked track) */}
       <div id="programs">
-        <ProgramsSection />
+        <ProgramsSection gallery={gallery} />
       </div>
 
       {/* 4. THE SPACE (Glowing hotspots section) */}
       <div id="space">
-        <HotspotsSection />
+        <HotspotsSection gallery={gallery} />
       </div>
 
       {/* 5. THE COACHES (3D tilt grid) */}
       <div id="coaches">
-        <CoachesSection />
+        <CoachesSection coaches={trainers} />
       </div>
 
       {/* 6. BEFORE/AFTER WIPE ACTION */}
@@ -147,11 +206,11 @@ export default function WebsitePage() {
 
       {/* 7. PRICING SCHEMAS */}
       <div id="pricing">
-        <PricingSection />
+        <PricingSection packages={packages} />
       </div>
 
       {/* 8. TESTIMONY REVIEWS */}
-      <TestimonialsSection />
+      <TestimonialsSection testimonials={testimonials} />
 
       {/* 9. THE FINAL CTA ENLISTMENT GRID */}
       <section className="py-24 px-6 md:px-24 bg-[#0A0A0C] border-t border-white/5 relative overflow-hidden flex flex-col items-center text-center">
@@ -182,7 +241,7 @@ export default function WebsitePage() {
       </section>
 
       {/* 10. Sleek Minimal Footer */}
-      <footer className="bg-black border-t border-white/5 py-16 px-6 md:px-24 select-none">
+      <footer id="contact" className="bg-black border-t border-white/5 py-16 px-6 md:px-24 select-none">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-12">
           {/* Left panel - info */}
           <div className="space-y-4">
@@ -191,7 +250,7 @@ export default function WebsitePage() {
                 <img src="/Logo.png" alt="MU-FI Logo" className="w-full h-full object-cover" />
               </div>
               <span className="font-headline text-xl text-white uppercase tracking-wider">
-                Muscle Fitness MU-Fi
+                {settings?.gym_name || "Muscle Fitness MU-Fi"}
               </span>
             </div>
             <p className="text-xs text-zinc-500 max-w-xs leading-relaxed">
@@ -203,15 +262,15 @@ export default function WebsitePage() {
           <div className="space-y-4 text-xs text-zinc-400">
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#ffb3b1] shrink-0" />
-              <span>123 Iron Core Ave, Fitness District, NY 10001</span>
+              <span>{settings?.address || "123 Iron Core Ave, Fitness District, NY 10001"}</span>
             </div>
             <div className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-[#ffb3b1] shrink-0" />
-              <span>+1 (555) 888-GYM1</span>
+              <span>{settings?.phone || "+1 (555) 888-GYM1"}</span>
             </div>
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-[#ffb3b1] shrink-0" />
-              <span>info@musclefitness.studio</span>
+              <span>{settings?.email || "info@musclefitness.studio"}</span>
             </div>
           </div>
 

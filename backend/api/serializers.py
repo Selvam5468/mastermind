@@ -1,14 +1,15 @@
 from rest_framework import serializers
 from .models import (
     Role, RolePermission, User, Member, MembershipPackage, Membership, MembershipDue,
-    OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
+    PersonalTrainingAssignment, OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
     Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
     FoodItem, DietMasterItem, DietAssignment,
     MemberQuery, MemberAttendance, AccountLedger,
     StaffAttendance, AttendanceCorrection, BiometricSyncLog,
     WorkoutCategory, ExerciseLibrary, WorkoutPlan, WorkoutSchedule, 
     WorkoutScheduleExercise, MemberWorkoutAssignment, WorkoutSession, WorkoutSessionLog,
-    PersonalRecord, MemberBodyMeasurement
+    PersonalRecord, MemberBodyMeasurement,
+    WebsiteSetting, WebsiteBanner, WebsiteGallery, WebsiteTestimonial, WebsiteEnquiry
 )
 
 class RolePermissionSerializer(serializers.ModelSerializer):
@@ -117,6 +118,14 @@ class MembershipDueSerializer(serializers.ModelSerializer):
         if obj.membership.package:
             return obj.membership.package.package_name
         return f"Custom {obj.membership.custom_duration_months} Months"
+
+class PersonalTrainingAssignmentSerializer(serializers.ModelSerializer):
+    member_name = serializers.CharField(source='member.first_name', read_only=True)
+    trainer_name = serializers.CharField(source='trainer.first_name', read_only=True)
+
+    class Meta:
+        model = PersonalTrainingAssignment
+        fields = '__all__'
 
 class OfferMasterSerializer(serializers.ModelSerializer):
     class Meta:
@@ -478,3 +487,31 @@ class MemberBodyMeasurementSerializer(serializers.ModelSerializer):
     def get_member_name(self, obj):
         return f"{obj.member.first_name} {obj.member.last_name}"
 
+# ---------------------------------------------------------
+# WEBSITE MANAGEMENT MODULE SERIALIZERS
+# ---------------------------------------------------------
+
+class WebsiteSettingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebsiteSetting
+        fields = '__all__'
+
+class WebsiteBannerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebsiteBanner
+        fields = '__all__'
+
+class WebsiteGallerySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebsiteGallery
+        fields = '__all__'
+
+class WebsiteTestimonialSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebsiteTestimonial
+        fields = '__all__'
+
+class WebsiteEnquirySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebsiteEnquiry
+        fields = '__all__'

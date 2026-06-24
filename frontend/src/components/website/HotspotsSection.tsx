@@ -35,8 +35,10 @@ const hotspots = [
   },
 ];
 
-export default function HotspotsSection() {
+export default function HotspotsSection({ gallery = [] }: { gallery?: any[] }) {
   const [activePin, setActivePin] = useState<number | null>(hotspots[0].id);
+  
+  const bgImage = gallery.length > 0 ? gallery[0].media_url : "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=1200&auto=format&fit=crop";
 
   return (
     <section className="relative py-24 px-6 md:px-24 bg-[#0A0A0C] border-b border-white/5">
@@ -47,7 +49,7 @@ export default function HotspotsSection() {
             [ Architectural Concept ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black font-headline text-white leading-none">
-            THE <span className="text-rose-500">SANCTUARY</span>
+            GYM <span className="text-rose-500">FACILITIES</span>
           </h2>
           <p className="text-zinc-400 text-sm leading-relaxed">
             Our premium facility was engineered to promote extreme biomechanical output. Every sector coordinates focus, physics, and recovery. Hover over the glowing hotspots to audit our layout.
@@ -83,8 +85,7 @@ export default function HotspotsSection() {
           <div
             className="absolute inset-0 bg-cover bg-center opacity-40 group-hover:scale-105 transition-transform duration-1000"
             style={{
-              backgroundImage:
-                "url('https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=1200&auto=format&fit=crop')",
+              backgroundImage: `url('${bgImage}')`,
             }}
           />
 

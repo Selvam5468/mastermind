@@ -6,7 +6,7 @@ import {
   Plus, Search, Edit2, Eye, Trash2, X, Calendar, 
   DollarSign, IndianRupee, Activity, Medal, ShieldAlert, Award, 
   FileText, CheckCircle, Clock, AlertCircle, RefreshCw, User, Scale, Flame,
-  TrendingUp, Sparkles, Percent, Tag, UserX, Printer, ChevronLeft, ChevronRight
+  TrendingUp, Sparkles, Percent, Tag, UserX, Printer, ChevronLeft, ChevronRight, MoreVertical, Dumbbell
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
@@ -233,6 +233,18 @@ export default function MembershipsPage() {
   // Trainers & Logged-in user session context
   const [trainers, setTrainers] = useState<Trainer[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
+
+  // Action Dropdown State
+  const [openActionId, setOpenActionId] = useState<number | null>(null);
+
+  // PT Assignment Modal State
+  const [assignPTModalOpen, setAssignPTModalOpen] = useState<boolean>(false);
+  const [ptAssignMember, setPtAssignMember] = useState<Membership | null>(null);
+  const [ptTrainerId, setPtTrainerId] = useState<string>("");
+  const [ptStartDate, setPtStartDate] = useState<string>("");
+  const [ptEndDate, setPtEndDate] = useState<string>("");
+  const [ptAmount, setPtAmount] = useState<string>("");
+  const [ptCollectedAmount, setPtCollectedAmount] = useState<string>("");
 
   // Toast notifier trigger helper
   const showToast = (msg: string, type: "success" | "warning" | "error" = "success") => {
@@ -1037,6 +1049,53 @@ export default function MembershipsPage() {
     setPanelMode("edit_mship");
   };
 
+  const handleOpenAssignPT = (mship: Membership) => {
+    const validTrainers = trainers.filter(t => t.first_name.toUpperCase() !== "ALL");
+    setPtAssignMember(mship);
+    setPtTrainerId(validTrainers.length > 0 ? validTrainers[0].id.toString() : "");
+    setPtStartDate(new Date().toISOString().split('T')[0]);
+    setPtEndDate("");
+    setPtAmount("");
+    setPtCollectedAmount("");
+    setAssignPTModalOpen(true);
+    setOpenActionId(null);
+  };
+
+  const handleSubmitAssignPT = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ptAssignMember) return;
+
+    const payload = {
+      member: ptAssignMember.member,
+      trainer: parseInt(ptTrainerId),
+      start_date: ptStartDate,
+      end_date: ptEndDate,
+      amount_total: ptAmount || "0.00",
+      collected_amount: ptCollectedAmount || "0.00",
+      payment_method: "Cash",
+      payment_handler: currentUser?.username || "Admin",
+      status: "Active"
+    };
+
+    try {
+      const res = await fetch("http://127.0.0.1:8000/api/personal-training-assignments/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        showToast("Personal Trainer successfully assigned to athlete!", "success");
+        setAssignPTModalOpen(false);
+      } else {
+        const err = await res.json();
+        showToast("Failed to assign PT: " + JSON.stringify(err), "error");
+      }
+    } catch (e) {
+      showToast("Offline mode: PT Assignment failed.", "error");
+      setAssignPTModalOpen(false);
+    }
+  };
+
   const handleOpenViewMembership = (mship: Membership) => {
     setSelectedMembership(mship);
     setPanelMode("view_mship");
@@ -1437,31 +1496,50 @@ export default function MembershipsPage() {
                                 {m.status}
                               </span>
                             </td>
-                            <td className="py-4.5 px-6 text-right pr-6 space-x-2">
-                              <button 
-                                onClick={() => handlePrintMembershipInvoice(m)}
-                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
-                                title="PRINT INVOICE"
+                            <td className="py-4.5 px-6 text-right pr-6 space-x-2 relative">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenActionId(openActionId === m.id ? null : m.id);
+                                }}
+                                className="p-2 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded cursor-pointer inline-flex items-center"
                               >
-                                <Printer className="w-3 h-3" />
-                                <span>PRINT</span>
+                                <MoreVertical className="w-4 h-4" />
                               </button>
-                              <button 
-                                onClick={() => handleOpenViewMembership(m)}
-                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-zinc-750 bg-zinc-950 text-zinc-400 hover:text-white rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
-                                title="VIEW MEMBER DOSSIER & HISTORY"
-                              >
-                                <Eye className="w-3 h-3" />
-                                <span>VIEW</span>
-                              </button>
-                              <button 
-                                onClick={() => handleOpenEditMembership(m)}
-                                className="px-2.5 py-1.5 border border-zinc-900 hover:border-amber-500/50 bg-zinc-950 text-zinc-400 hover:text-amber-500 rounded text-[9px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-1"
-                                title="EDIT MEMBERSHIP PARAMETERS"
-                              >
-                                <Edit2 className="w-3 h-3" />
-                                <span>EDIT</span>
-                              </button>
+                              
+                              {openActionId === m.id && (
+                                <div className="absolute right-12 top-10 w-40 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl z-50 overflow-hidden text-left flex flex-col p-1 animate-in fade-in zoom-in duration-200">
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); setOpenActionId(null); handlePrintMembershipInvoice(m); }}
+                                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-500 hover:bg-zinc-900 rounded-md transition-colors w-full text-left flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    <span>Print</span>
+                                  </button>
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); setOpenActionId(null); handleOpenViewMembership(m); }}
+                                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-500 hover:bg-zinc-900 rounded-md transition-colors w-full text-left flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>View</span>
+                                  </button>
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); setOpenActionId(null); handleOpenEditMembership(m); }}
+                                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-500 hover:bg-zinc-900 rounded-md transition-colors w-full text-left flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <div className="w-full h-px bg-zinc-800 my-1"></div>
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); handleOpenAssignPT(m); }}
+                                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-amber-500 hover:bg-amber-500/10 rounded-md transition-colors w-full text-left flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Dumbbell className="w-3.5 h-3.5" />
+                                    <span>Assign PT</span>
+                                  </button>
+                                </div>
+                              )}
                             </td>
                           </tr>
                         );
@@ -2931,6 +3009,124 @@ export default function MembershipsPage() {
 
               </div>
 
+            </motion.div>
+          </div>
+        )}
+
+        {assignPTModalOpen && ptAssignMember && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }} 
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setAssignPTModalOpen(false)}
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
+              animate={{ opacity: 1, scale: 1, y: 0 }} 
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col max-h-[90vh]"
+            >
+              <div className="p-6 border-b border-zinc-900 bg-zinc-900/20 flex justify-between items-center sticky top-0 z-20">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                    <Dumbbell className="w-5 h-5 text-amber-500" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-black text-white tracking-widest uppercase">ASSIGN PERSONAL TRAINER</h2>
+                    <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mt-0.5">FOR {ptAssignMember.member_name}</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setAssignPTModalOpen(false)}
+                  className="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
+                <form onSubmit={handleSubmitAssignPT} className="space-y-6">
+                  
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">SELECT PERSONAL TRAINER</label>
+                    <select
+                      required
+                      value={ptTrainerId}
+                      onChange={(e) => setPtTrainerId(e.target.value)}
+                      className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none cursor-pointer font-semibold"
+                    >
+                      {trainers.filter(t => t.first_name.toUpperCase() !== "ALL").map(t => (
+                        <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>
+                      ))}
+                      {trainers.filter(t => t.first_name.toUpperCase() !== "ALL").length === 0 && <option value="" disabled>No trainers available</option>}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">FROM DATE</label>
+                      <input
+                        type="date"
+                        required
+                        value={ptStartDate}
+                        onChange={(e) => setPtStartDate(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none font-semibold"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TO DATE</label>
+                      <input
+                        type="date"
+                        required
+                        value={ptEndDate}
+                        onChange={(e) => setPtEndDate(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none font-semibold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TOTAL PT AMOUNT (₹)</label>
+                    <div className="relative">
+                      <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                      <input
+                        type="number"
+                        step="0.01"
+                        required
+                        value={ptAmount}
+                        onChange={(e) => setPtAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 pl-10 pr-4 text-xs text-zinc-200 outline-none font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 bg-amber-500/5 p-4 border border-amber-500/20 rounded-xl">
+                    <label className="text-[9px] text-amber-500 uppercase tracking-widest font-black block pl-0.5">COLLECTED AMOUNT NOW (₹)</label>
+                    <div className="relative mt-2">
+                      <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500/60" />
+                      <input
+                        type="number"
+                        step="0.01"
+                        required
+                        value={ptCollectedAmount}
+                        onChange={(e) => setPtCollectedAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-zinc-950 border border-amber-500/30 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 rounded-lg py-3 pl-10 pr-4 text-xs text-amber-400 outline-none font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full bg-amber-500 hover:bg-amber-400 text-black rounded-lg py-3.5 px-4 font-bold text-xs uppercase tracking-widest transition-all cursor-pointer mt-4"
+                  >
+                    CONFIRM PT ASSIGNMENT
+                  </button>
+                </form>
+              </div>
             </motion.div>
           </div>
         )}

@@ -272,6 +272,12 @@ export default function Navbar() {
       visible: user?.role !== "Trainer" && user?.role !== "Member" && hasAccess("Dashboard"),
     },
     {
+      name: "Website Management",
+      href: "/website-management",
+      icon: <Code className="w-[18px] h-[18px]" />,
+      visible: user?.role !== "Trainer" && user?.role !== "Member" && hasAccess("Dashboard"),
+    },
+    {
       name: "Studio Site",
       href: "/website",
       icon: <Code className="w-[18px] h-[18px]" />,

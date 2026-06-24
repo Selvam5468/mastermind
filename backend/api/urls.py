@@ -10,7 +10,8 @@ from .views import (
     BiometricRawLogsView,
     WorkoutCategoryViewSet, ExerciseLibraryViewSet, WorkoutPlanViewSet, WorkoutScheduleViewSet,
     WorkoutScheduleExerciseViewSet, MemberWorkoutAssignmentViewSet, WorkoutSessionViewSet, WorkoutSessionLogViewSet,
-    PersonalRecordViewSet, MemberBodyMeasurementViewSet
+    PersonalRecordViewSet, MemberBodyMeasurementViewSet, PersonalTrainingAssignmentViewSet,
+    WebsiteSettingViewSet, WebsiteBannerViewSet, WebsiteGalleryViewSet, WebsiteTestimonialViewSet, WebsiteEnquiryViewSet
 )
 
 router = DefaultRouter()
@@ -20,6 +21,7 @@ router.register(r'users', UserViewSet, basename='user')
 router.register(r'packages', MembershipPackageViewSet, basename='package')
 router.register(r'memberships', MembershipViewSet, basename='membership')
 router.register(r'dues', MembershipDueViewSet, basename='due')
+router.register(r'personal-training-assignments', PersonalTrainingAssignmentViewSet, basename='personal-training-assignment')
 router.register(r'offers', OfferMasterViewSet, basename='offer')
 router.register(r'promocodes', PromoCodeMasterViewSet, basename='promocode')
 router.register(r'diets', DietMasterViewSet, basename='diet')
@@ -49,6 +51,13 @@ router.register(r'workout-sessions', WorkoutSessionViewSet, basename='workout-se
 router.register(r'workout-session-logs', WorkoutSessionLogViewSet, basename='workout-session-log')
 router.register(r'personal-records', PersonalRecordViewSet, basename='personal-record')
 router.register(r'body-measurements', MemberBodyMeasurementViewSet, basename='body-measurement')
+
+# Website Module URLs
+router.register(r'website-settings', WebsiteSettingViewSet, basename='website-setting')
+router.register(r'website-banners', WebsiteBannerViewSet, basename='website-banner')
+router.register(r'website-gallery', WebsiteGalleryViewSet, basename='website-gallery')
+router.register(r'website-testimonials', WebsiteTestimonialViewSet, basename='website-testimonial')
+router.register(r'website-enquiries', WebsiteEnquiryViewSet, basename='website-enquiry')
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),

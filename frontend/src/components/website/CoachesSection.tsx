@@ -130,7 +130,7 @@ function CoachCard({ name, role, image, spec }: CoachCardProps) {
   );
 }
 
-const coaches = [
+const defaultCoaches = [
   {
     name: "Marcus Vane",
     role: "HEAD OF CONDITIONING",
@@ -151,32 +151,38 @@ const coaches = [
   },
 ];
 
-export default function CoachesSection() {
+interface CoachesSectionProps {
+  coaches?: any[];
+}
+
+export default function CoachesSection({ coaches = [] }: CoachesSectionProps) {
+  const displayCoaches = coaches.length > 0 ? coaches : defaultCoaches;
+
   return (
     <section className="py-24 px-6 md:px-24 bg-[#0A0A0C]">
       <div className="max-w-7xl mx-auto space-y-12">
         {/* Title */}
-        <div className="text-center space-y-3">
+        <div className="text-center mb-16">
           <span className="text-xs uppercase tracking-[0.3em] text-[#ffb3b1]">
-            [ Elite Instructors ]
+            [ The Architects of Iron ]
           </span>
-          <h2 className="text-4xl md:text-7xl font-black font-headline text-white">
-            THE <span className="text-rose-500">COACHES</span>
+          <h2 className="text-4xl md:text-6xl font-black font-headline text-white mt-2 uppercase tracking-tight">
+            OUR <span className="text-rose-500">TRAINERS</span>
           </h2>
-          <p className="text-zinc-400 text-sm max-w-lg mx-auto leading-relaxed">
+          <p className="text-zinc-400 text-sm max-w-lg mx-auto leading-relaxed mt-4">
             Coached by world-renowned athletes. Our team consists of elite fitness professionals who live, breathe, and teach performance.
           </p>
         </div>
 
         {/* Coaches Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {coaches.map((coach, idx) => (
+          {displayCoaches.map((coach, idx) => (
             <CoachCard
               key={idx}
-              name={coach.name}
-              role={coach.role}
-              spec={coach.spec}
-              image={coach.image}
+              name={coach.name || coach.first_name + " " + coach.last_name}
+              role={coach.role || coach.specialization || "TRAINER"}
+              spec={coach.spec || "ELITE"}
+              image={coach.image || coach.profile_picture || "https://images.unsplash.com/photo-1567013127542-490d757e51fc?q=80&w=600&auto=format&fit=crop"}
             />
           ))}
         </div>

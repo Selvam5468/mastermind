@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-const reviews = [
+const defaultReviews = [
   {
     quote: "Muscle Fitness completely re-engineered my mindset toward physical limits. The coaches don't allow lazy shortcuts. It is raw, intense, and elite.",
     author: "Alex Mercer",
@@ -25,15 +25,20 @@ const reviews = [
   },
 ];
 
-export default function TestimonialsSection() {
+interface TestimonialsSectionProps {
+  testimonials?: any[];
+}
+
+export default function TestimonialsSection({ testimonials = [] }: TestimonialsSectionProps) {
+  const displayReviews = testimonials.length > 0 ? testimonials : defaultReviews;
   const [index, setIndex] = useState(0);
 
   const handleNext = () => {
-    setIndex((prev) => (prev + 1) % reviews.length);
+    setIndex((prev) => (prev + 1) % displayReviews.length);
   };
 
   const handlePrev = () => {
-    setIndex((prev) => (prev - 1 + reviews.length) % reviews.length);
+    setIndex((prev) => (prev - 1 + displayReviews.length) % displayReviews.length);
   };
 
   return (
@@ -45,7 +50,7 @@ export default function TestimonialsSection() {
             [ Field Reports ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black font-headline text-white">
-            THE <span className="text-rose-500">TESTIMONIES</span>
+            GYM <span className="text-rose-500">FEEDBACKS</span>
           </h2>
         </div>
 
@@ -63,20 +68,20 @@ export default function TestimonialsSection() {
               className="space-y-6"
             >
               <p className="text-lg md:text-2xl font-light text-zinc-200 italic leading-relaxed">
-                "{reviews[index].quote}"
+                "{displayReviews[index].quote || displayReviews[index].review}"
               </p>
               
               <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-t border-white/5 pt-6">
                 <div>
                   <h4 className="text-lg font-bold text-[#ffb3b1] uppercase">
-                    {reviews[index].author}
+                    {displayReviews[index].author || displayReviews[index].member_name}
                   </h4>
                   <p className="text-xs text-zinc-500 uppercase tracking-wider">
-                    {reviews[index].role}
+                    {displayReviews[index].role}
                   </p>
                 </div>
                 <div className="px-4 py-1.5 bg-rose-500/10 border border-rose-500/20 rounded-full text-xs font-bold text-[#ffb3b1]">
-                  RESULT // {reviews[index].stat}
+                  RESULT // {displayReviews[index].stat || `${displayReviews[index].rating || 5} STARS`}
                 </div>
               </div>
             </motion.div>

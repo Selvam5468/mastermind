@@ -6,25 +6,27 @@ from rest_framework.response import Response
 from rest_framework import status, viewsets
 from .models import (
     Role, RolePermission, User, Member, MembershipPackage, Membership, MembershipDue,
-    OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
+    PersonalTrainingAssignment, OfferMaster, PromoCodeMaster, DietMaster, CommunicationMaster, PaymentGatewaySetting,
     Trainer, TrainerSchedule, TrainerAttendance, TrainerLeave,
     FoodItem, DietMasterItem, DietAssignment, MemberQuery, MemberAttendance, AccountLedger,
     StaffAttendance, AttendanceCorrection, BiometricSyncLog,
     WorkoutCategory, ExerciseLibrary, WorkoutPlan, WorkoutSchedule, 
     WorkoutScheduleExercise, MemberWorkoutAssignment, WorkoutSession, WorkoutSessionLog,
-    PersonalRecord, MemberBodyMeasurement
+    PersonalRecord, MemberBodyMeasurement,
+    WebsiteSetting, WebsiteBanner, WebsiteGallery, WebsiteTestimonial, WebsiteEnquiry
 )
 from .serializers import (
     RoleSerializer, RolePermissionSerializer, UserSerializer, MemberSerializer, 
     MembershipPackageSerializer, MembershipSerializer, MembershipDueSerializer,
-    OfferMasterSerializer, PromoCodeMasterSerializer, DietMasterSerializer, 
+    PersonalTrainingAssignmentSerializer, OfferMasterSerializer, PromoCodeMasterSerializer, DietMasterSerializer, 
     CommunicationMasterSerializer, PaymentGatewaySettingSerializer,
     TrainerSerializer, TrainerScheduleSerializer, TrainerAttendanceSerializer, TrainerLeaveSerializer,
     FoodItemSerializer, DietAssignmentSerializer, MemberQuerySerializer, MemberAttendanceSerializer,
     AccountLedgerSerializer, StaffAttendanceSerializer, AttendanceCorrectionSerializer, BiometricSyncLogSerializer,
     WorkoutCategorySerializer, ExerciseLibrarySerializer, WorkoutPlanSerializer, WorkoutScheduleSerializer, 
     WorkoutScheduleExerciseSerializer, MemberWorkoutAssignmentSerializer, WorkoutSessionSerializer, WorkoutSessionLogSerializer,
-    PersonalRecordSerializer, MemberBodyMeasurementSerializer
+    PersonalRecordSerializer, MemberBodyMeasurementSerializer,
+    WebsiteSettingSerializer, WebsiteBannerSerializer, WebsiteGallerySerializer, WebsiteTestimonialSerializer, WebsiteEnquirySerializer
 )
 
 def base64url_encode(payload_dict):
@@ -404,6 +406,42 @@ class MembershipDueViewSet(viewsets.ModelViewSet):
                 payment_handler=self.request.data.get('payment_handler') or 'Admin',
                 remarks=f"Due Payment collected via {due.payment_method or 'Cash'}"
             )
+
+class PersonalTrainingAssignmentViewSet(viewsets.ModelViewSet):
+    queryset = PersonalTrainingAssignment.objects.all().order_by('-created_at')
+    serializer_class = PersonalTrainingAssignmentSerializer
+    authentication_classes = []
+    permission_classes = []
+
+    def create(self, request, *args, **kwargs):
+        # Create the PT assignment
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        pt_assignment = serializer.instance
+
+        # Create Ledger Entry if there's a payment
+        collected_amount = float(request.data.get('collected_amount', 0.0))
+        if collected_amount > 0:
+            import datetime
+            AccountLedger.objects.create(
+                transaction_type='Credit',
+                amount=collected_amount,
+                date=pt_assignment.start_date,
+                recipient_name=f"{pt_assignment.member.first_name} {pt_assignment.member.last_name}",
+                remarks=f"PT Assignment Payment via {request.data.get('payment_method', 'Cash')} to Trainer {pt_assignment.trainer.first_name}",
+                payment_handler=request.data.get('payment_handler', 'Admin')
+            )
+            # Update amount_paid on assignment
+            pt_assignment.amount_paid = collected_amount
+            if pt_assignment.amount_paid >= pt_assignment.amount_total:
+                pt_assignment.payment_status = 'Paid'
+            else:
+                pt_assignment.payment_status = 'Partial'
+            pt_assignment.save()
+
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
 class OfferMasterViewSet(viewsets.ModelViewSet):
     queryset = OfferMaster.objects.all().order_by('-created_at')
@@ -859,3 +897,36 @@ class MemberBodyMeasurementViewSet(viewsets.ModelViewSet):
     queryset = MemberBodyMeasurement.objects.all()
     serializer_class = MemberBodyMeasurementSerializer
 
+# ---------------------------------------------------------
+# WEBSITE MANAGEMENT MODULE VIEWS
+# ---------------------------------------------------------
+
+class WebsiteSettingViewSet(viewsets.ModelViewSet):
+    queryset = WebsiteSetting.objects.all()
+    serializer_class = WebsiteSettingSerializer
+    authentication_classes = []
+    permission_classes = []
+
+class WebsiteBannerViewSet(viewsets.ModelViewSet):
+    queryset = WebsiteBanner.objects.all()
+    serializer_class = WebsiteBannerSerializer
+    authentication_classes = []
+    permission_classes = []
+
+class WebsiteGalleryViewSet(viewsets.ModelViewSet):
+    queryset = WebsiteGallery.objects.all()
+    serializer_class = WebsiteGallerySerializer
+    authentication_classes = []
+    permission_classes = []
+
+class WebsiteTestimonialViewSet(viewsets.ModelViewSet):
+    queryset = WebsiteTestimonial.objects.all()
+    serializer_class = WebsiteTestimonialSerializer
+    authentication_classes = []
+    permission_classes = []
+
+class WebsiteEnquiryViewSet(viewsets.ModelViewSet):
+    queryset = WebsiteEnquiry.objects.all()
+    serializer_class = WebsiteEnquirySerializer
+    authentication_classes = []
+    permission_classes = []

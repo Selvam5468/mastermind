@@ -13,7 +13,7 @@ def get_device_config():
     ip = getattr(settings, 'BIOMETRIC_DEVICE_IP', '192.168.2.213')
     port = getattr(settings, 'BIOMETRIC_DEVICE_PORT', 80)
     username = getattr(settings, 'BIOMETRIC_DEVICE_USERNAME', 'admin')
-    password = getattr(settings, 'BIOMETRIC_DEVICE_PASSWORD', 'Admin@123')
+    password = getattr(settings, 'BIOMETRIC_DEVICE_PASSWORD', 'Musele@2026')
     
     if isinstance(ip, str):
         ip = ip.strip()
@@ -388,23 +388,13 @@ def sync_attendance_logs():
     try:
         url = f"http://{ip}:{port}/ISAPI/AccessControl/AcsEvent?format=json"
         
-        import json
-        payload_str = json.dumps(payload)
-        
-        headers = {"Content-Type": "application/json"}
-        
-        # We use a Session to prime the auth, preventing the payload-less 401 body issue
-        session = requests.Session()
-        session.auth = auth
-        session.get(f"http://{ip}:{port}/ISAPI/System/deviceInfo?format=json", timeout=5)
-        
-        # Send raw JSON string with explicit headers
-        response = session.post(url, data=payload_str, headers=headers, timeout=10)
+        # Use direct requests.post with json and auth parameter (like check_logs.py)
+        response = requests.post(url, json=payload, auth=auth, timeout=10)
         
         # Fallback to Basic Auth if Digest fails
         if response.status_code == 401:
             from requests.auth import HTTPBasicAuth
-            response = requests.post(url, data=payload_str, headers=headers, auth=HTTPBasicAuth(username, password), timeout=10)
+            response = requests.post(url, json=payload, auth=HTTPBasicAuth(username, password), timeout=10)
             
         if response.status_code != 200:
             logger.error(f"Hikvision AcsEvent search returned code {response.status_code}: {response.text}")

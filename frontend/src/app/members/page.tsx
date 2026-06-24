@@ -40,6 +40,7 @@ export default function MembersPage() {
   const router = useRouter();
   const [members, setMembers] = useState<Member[]>([]);
   const [memberships, setMemberships] = useState<any[]>([]);
+  const [ptAssignments, setPtAssignments] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
@@ -54,8 +55,8 @@ export default function MembersPage() {
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "warning" | "error">("success");
 
-  // Sliding panel modes: null | 'create' | 'edit' | 'view' | 'assign'
-  const [panelMode, setPanelMode] = useState<null | "create" | "edit" | "view" | "assign">(null);
+  // Sliding panel modes: null | 'create' | 'edit' | 'view' | 'assign' | 'assign_pt'
+  const [panelMode, setPanelMode] = useState<null | "create" | "edit" | "view" | "assign" | "assign_pt">(null);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
 
   // Form Fields - Member Creation / Edits
@@ -101,6 +102,14 @@ export default function MembersPage() {
   const [trainers, setTrainers] = useState<any[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
 
+  // PT Assignment Fields
+  const [ptTrainerId, setPtTrainerId] = useState("");
+  const [ptStartDate, setPtStartDate] = useState("");
+  const [ptEndDate, setPtEndDate] = useState("");
+  const [ptAmountTotal, setPtAmountTotal] = useState("");
+  const [ptCollectedAmount, setPtCollectedAmount] = useState("");
+  const [ptPaymentMethod, setPtPaymentMethod] = useState("Cash");
+
   // Fetch Members List
   const fetchMembers = async () => {
     try {
@@ -118,6 +127,11 @@ export default function MembersPage() {
       if (duesRes.ok) {
         const duesData = await duesRes.json();
         setDues(duesData);
+      }
+      const ptRes = await fetch("http://127.0.0.1:8000/api/personal-training-assignments/");
+      if (ptRes.ok) {
+        const ptData = await ptRes.json();
+        setPtAssignments(ptData);
       }
     } catch (err) {
       console.error("Error fetching members:", err);
@@ -560,6 +574,51 @@ export default function MembersPage() {
     }
   };
 
+  // Submit Personal Training Assignment
+  const handleAssignPTSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMember) return;
+
+    const collectedAmtVal = ptCollectedAmount === "" ? parseFloat(ptAmountTotal || "0") : parseFloat(ptCollectedAmount);
+    const amountTotalVal = parseFloat(ptAmountTotal || "0");
+
+    if (collectedAmtVal > amountTotalVal) {
+      showToast("Collected amount cannot exceed total PT cost of ₹" + amountTotalVal.toFixed(2), "error");
+      return;
+    }
+
+    const payload = {
+      member: selectedMember.id,
+      trainer: parseInt(ptTrainerId),
+      start_date: ptStartDate,
+      end_date: ptEndDate,
+      amount_total: amountTotalVal,
+      collected_amount: collectedAmtVal,
+      payment_method: ptPaymentMethod,
+      payment_handler: currentUser ? currentUser.name : "Admin"
+    };
+
+    try {
+      const res = await fetch("http://127.0.0.1:8000/api/personal-training-assignments/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        showToast("Personal Training assigned and ledger updated!", "success");
+        fetchMembers();
+        setPanelMode(null);
+      } else {
+        const errs = await res.json();
+        showToast(JSON.stringify(errs) || "Failed to commit PT assignment.", "error");
+      }
+    } catch (e) {
+      console.error("PT Assignment Error:", e);
+      showToast("Network error. Could not assign PT.", "error");
+    }
+  };
+
   // Submit Membership Contract Assignment
   const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -968,45 +1027,49 @@ export default function MembersPage() {
                             {m.status}
                           </span>
                         </td>
-                        <td className="py-4.5 px-6 text-center pr-6 space-x-1.5 flex items-center justify-center">
+                        <td className="py-4.5 px-6 text-center pr-6 space-x-1.5 flex items-center justify-center relative">
 
-                          {/* Assignment Action Button */}
-                          {!memberships.some(ms => ms.member === m.id && ms.status !== "Cancelled") && (
-                            <button
-                              onClick={() => handleOpenAssign(m)}
-                              className="flex items-center justify-center gap-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-500 hover:bg-amber-500 hover:text-black font-extrabold text-[9px] uppercase tracking-widest rounded px-3 py-2.5 transition-all duration-300 cursor-pointer shadow-sm shadow-amber-500/5 hover:shadow-md"
-                              title="ASSIGN PACKAGES / CONTRACT DURATION"
-                            >
-                              <Award className="w-3.5 h-3.5" />
-                              <span>ASSIGN</span>
+                          {/* ACTION DROPDOWN */}
+                          <div className="relative group">
+                            <button className="flex items-center gap-1 bg-zinc-950 border border-zinc-800 hover:border-red-500 text-zinc-300 px-3 py-2 rounded text-[10px] font-bold uppercase tracking-widest transition-all">
+                              <span>Action</span>
+                              <ChevronRight className="w-3 h-3 rotate-90" />
                             </button>
-                          )}
+                            <div className="absolute right-0 top-full mt-1 w-44 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 overflow-hidden flex flex-col">
+                              
+                              <button onClick={() => window.print()} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+                                <Eye className="w-3.5 h-3.5" /> View / Print
+                              </button>
+                              
+                              <button onClick={() => handleOpenEdit(m)} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+                                <Edit2 className="w-3.5 h-3.5" /> Edit Profile
+                              </button>
+                              
+                              {!memberships.some(ms => ms.member === m.id && ms.status !== "Cancelled") ? (
+                                <button onClick={() => handleOpenAssign(m)} className="text-left px-4 py-2.5 text-[10px] text-amber-500 hover:bg-amber-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+                                  <Award className="w-3.5 h-3.5" /> Assign Package
+                                </button>
+                              ) : (
+                                <button onClick={() => handleCancelMembership(m.id)} className="text-left px-4 py-2.5 text-[10px] text-red-500 hover:bg-red-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+                                  <X className="w-3.5 h-3.5" /> Cancel Package
+                                </button>
+                              )}
 
-                          {memberships.some(ms => ms.member === m.id && ms.status !== "Cancelled") && (
-                            <button
-                              onClick={() => handleCancelMembership(m.id)}
-                              className="flex items-center justify-center gap-1.5 bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500 hover:text-white font-extrabold text-[9px] uppercase tracking-widest rounded px-3 py-2.5 transition-all duration-300 cursor-pointer shadow-sm shadow-red-500/5 hover:shadow-md"
-                              title="CANCEL ACTIVE CONTRACT"
-                            >
-                              <span>CANCEL</span>
-                            </button>
-                          )}
+                              {!ptAssignments.some(pta => pta.member === m.id && pta.status !== "Cancelled" && pta.status !== "Expired") ? (
+                                <button onClick={() => { setSelectedMember(m); setPanelMode("assign_pt"); }} className="text-left px-4 py-2.5 text-[10px] text-emerald-400 hover:bg-emerald-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+                                  <Dumbbell className="w-3.5 h-3.5" /> Assign PT
+                                </button>
+                              ) : (
+                                <div className="text-left px-4 py-2.5 text-[9px] text-zinc-600 uppercase font-bold tracking-widest border-b border-zinc-900 bg-zinc-950/50 flex items-center gap-2 cursor-not-allowed">
+                                  <Dumbbell className="w-3 h-3" /> PT Assigned
+                                </div>
+                              )}
 
-                          <button
-                            onClick={() => handleOpenEdit(m)}
-                            className="p-2 border border-zinc-900 hover:border-red-500/50 bg-zinc-950 rounded text-zinc-400 hover:text-red-500 transition-all cursor-pointer"
-                            title="EDIT PROFILE"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(m.id)}
-                            className="p-2 border border-zinc-900 hover:border-red-500/50 bg-zinc-950 rounded text-zinc-400 hover:text-red-500 transition-all cursor-pointer"
-                            title="PURGE REGISTRATION"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                              <button onClick={() => handleDelete(m.id)} className="text-left px-4 py-2.5 text-[10px] text-zinc-500 hover:text-red-500 hover:bg-red-500/10 uppercase font-bold tracking-widest flex items-center gap-2">
+                                <Trash2 className="w-3.5 h-3.5" /> Purge Member
+                              </button>
+                            </div>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1764,6 +1827,150 @@ export default function MembersPage() {
                     >
                       <Sparkles className="w-4.5 h-4.5 animate-pulse" />
                       <span>PROCEED PAYMENT & COMPLETED</span>
+                    </button>
+                  </form>
+                )}
+
+                {/* E. Personal Training Assignment Sheet */}
+                {panelMode === "assign_pt" && selectedMember && (
+                  <form onSubmit={handleAssignPTSubmit} className="space-y-6 select-none font-sans mt-4">
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex gap-3">
+                      <Dumbbell className="w-5 h-5 text-emerald-600 shrink-0" />
+                      <div>
+                        <h4 className="text-[10px] font-black uppercase tracking-widest text-emerald-800 mb-0.5">Assign Personal Trainer</h4>
+                        <p className="text-[9px] font-medium uppercase tracking-wider text-emerald-700/80">Create an active PT contract for {selectedMember.first_name} {selectedMember.last_name}.</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      {/* Select Trainer */}
+                      <div className="space-y-1.5">
+                        <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">SELECT TRAINER</label>
+                        <select
+                          required
+                          value={ptTrainerId}
+                          onChange={(e) => setPtTrainerId(e.target.value)}
+                          className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-bold outline-none cursor-pointer focus:border-emerald-500"
+                        >
+                          <option value="">-- CHOOSE A TRAINER --</option>
+                          {trainers
+                            .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
+                            .map(t => (
+                              <option key={t.id} value={t.id.toString()}>
+                                {t.first_name.toUpperCase()} {t.last_name.toUpperCase()}
+                              </option>
+                            ))
+                          }
+                        </select>
+                      </div>
+
+                      {/* Dates */}
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">START DATE</label>
+                          <input
+                            type="date"
+                            required
+                            value={ptStartDate}
+                            onChange={(e) => setPtStartDate(e.target.value)}
+                            className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-750 font-bold outline-none focus:border-emerald-500"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">END DATE</label>
+                          <input
+                            type="date"
+                            required
+                            value={ptEndDate}
+                            onChange={(e) => setPtEndDate(e.target.value)}
+                            className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-750 font-bold outline-none focus:border-emerald-500"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Billing */}
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">TOTAL PT AMOUNT (₹)</label>
+                          <input
+                            type="number"
+                            required
+                            min="0"
+                            step="any"
+                            value={ptAmountTotal}
+                            onChange={(e) => setPtAmountTotal(e.target.value)}
+                            placeholder="e.g. 5000"
+                            className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-semibold outline-none focus:border-emerald-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">PAYMENT VIA</label>
+                          <select
+                            value={ptPaymentMethod}
+                            onChange={(e) => setPtPaymentMethod(e.target.value)}
+                            className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-700 outline-none cursor-pointer focus:border-emerald-500 font-bold"
+                          >
+                            <option value="Cash">Cash</option>
+                            <option value="Gpay">Gpay</option>
+                            <option value="Card">Card</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Collected Amount */}
+                      <div>
+                        <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5 mb-1">COLLECTED AMOUNT (₹)</label>
+                        <input
+                          type="number"
+                          required
+                          min="0"
+                          step="any"
+                          value={ptCollectedAmount}
+                          onChange={(e) => setPtCollectedAmount(e.target.value)}
+                          placeholder={ptAmountTotal || "0.00"}
+                          className={`w-full bg-white border rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-semibold outline-none focus:border-emerald-500 ${parseFloat(ptCollectedAmount) > parseFloat(ptAmountTotal || "0") ? "border-red-500 text-red-600 focus:ring-1 focus:ring-red-500/20" : "border-zinc-200"
+                            }`}
+                        />
+                        {parseFloat(ptCollectedAmount) > parseFloat(ptAmountTotal || "0") && (
+                          <span className="text-[9px] text-red-500 font-bold mt-1 block tracking-wider">
+                            CANNOT EXCEED TOTAL PT COST OF ₹{parseFloat(ptAmountTotal || "0").toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Live Calculation Board */}
+                    <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-3.5 mt-4">
+                      <div className="text-zinc-950 font-black text-[10px] uppercase tracking-widest pb-1 border-b border-zinc-200 flex items-center gap-1.5">
+                        <TrendingUp className="w-4 h-4 text-emerald-600" />
+                        <span>Live PT Payment Calculations</span>
+                      </div>
+
+                      <div className="space-y-2 text-[10px] uppercase tracking-wider font-semibold text-zinc-500">
+                        <div className="flex justify-between">
+                          <span>Total PT Contract Amount:</span>
+                          <span className="font-mono text-zinc-800 font-extrabold">₹{parseFloat(ptAmountTotal || "0").toFixed(2)}</span>
+                        </div>
+
+                        <div className="flex justify-between text-zinc-900 font-bold border-t border-zinc-200 pt-2.5">
+                          <span>COLLECTED AMOUNT:</span>
+                          <span className="font-mono text-zinc-800">₹{(ptCollectedAmount === "" ? parseFloat(ptAmountTotal || "0") : parseFloat(ptCollectedAmount) || 0).toFixed(2)}</span>
+                        </div>
+
+                        <div className="flex justify-between text-red-600 font-black">
+                          <span>PENDING AMOUNT:</span>
+                          <span className="font-mono">₹{Math.max(0, parseFloat(ptAmountTotal || "0") - (ptCollectedAmount === "" ? parseFloat(ptAmountTotal || "0") : parseFloat(ptCollectedAmount) || 0)).toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full relative overflow-hidden bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg py-4 px-4 font-bold text-xs uppercase tracking-widest transition-all duration-300 shadow-[0_4px_12px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Sparkles className="w-4.5 h-4.5 animate-pulse" />
+                      <span>PROCEED & ASSIGN TRAINER</span>
                     </button>
                   </form>
                 )}

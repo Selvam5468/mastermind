@@ -2,7 +2,7 @@
 
 import React from "react";
 
-const statements = [
+const defaultStatements = [
   "NO SHORTCUTS.",
   "BUILT, NOT BORN.",
   "DISCIPLINE IS ETERNITY.",
@@ -12,7 +12,18 @@ const statements = [
   "PAIN IS POTENCY.",
 ];
 
-export default function ManifestMarquee() {
+interface ManifestMarqueeProps {
+  announcementText?: string;
+  isActive?: boolean;
+}
+
+export default function ManifestMarquee({ announcementText, isActive = true }: ManifestMarqueeProps) {
+  if (!isActive) return null;
+
+  const statements = announcementText 
+    ? announcementText.split(",").map(s => s.trim()).filter(s => s.length > 0)
+    : defaultStatements;
+
   return (
     <section className="relative py-12 bg-black border-y border-white/5 overflow-hidden select-none flex flex-col gap-6">
       {/* Dynamic Marquee styles */}
