@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Save, Plus, Trash2, Edit2, Check, X, 
+  Save, Plus, Trash2, Edit2, Check, X, RefreshCw,
   Image as ImageIcon, Video, MessageSquare, AlertCircle, LayoutTemplate
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -36,10 +36,20 @@ export default function WebsiteManagement() {
   const [galleryModal, setGalleryModal] = useState(false);
   const [testimonialModal, setTestimonialModal] = useState(false);
 
+  // Edit states (holds the ID of item being edited, null = create new)
+  const [editingBannerId, setEditingBannerId] = useState<number | null>(null);
+  const [editingGalleryId, setEditingGalleryId] = useState<number | null>(null);
+  const [editingTestimonialId, setEditingTestimonialId] = useState<number | null>(null);
+
+  // Default form states
+  const defaultBannerForm = { title: "", subtitle: "", media_type: "Image", media_url: "", order: 0, is_active: true };
+  const defaultGalleryForm = { title: "", media_type: "Image", media_url: "", order: 0, is_active: true };
+  const defaultTestimonialForm = { member_name: "", role: "Member", review: "", rating: 5, profile_picture: "", is_active: true };
+
   // Item Forms
-  const [bannerForm, setBannerForm] = useState({ title: "", subtitle: "", media_type: "Image", media_url: "", order: 0, is_active: true });
-  const [galleryForm, setGalleryForm] = useState({ title: "", media_type: "Image", media_url: "", order: 0, is_active: true });
-  const [testimonialForm, setTestimonialForm] = useState({ member_name: "", role: "Member", review: "", rating: 5, profile_picture: "", is_active: true });
+  const [bannerForm, setBannerForm] = useState<any>(defaultBannerForm);
+  const [galleryForm, setGalleryForm] = useState<any>(defaultGalleryForm);
+  const [testimonialForm, setTestimonialForm] = useState<any>(defaultTestimonialForm);
 
   const handleFileUpload = (e: any, setFormFunc: any, formState: any, fieldName: string) => {
     const file = e.target.files[0];
@@ -110,15 +120,28 @@ export default function WebsiteManagement() {
     setSaving(false);
   };
 
-  const saveItem = async (endpoint: string, formData: any, setModal: any, resetForm: any, resetState: any) => {
+  // Generic save or update for banner, gallery, testimonial
+  const saveOrUpdateItem = async (
+    endpoint: string,
+    formData: any,
+    editingId: number | null,
+    closeModal: () => void
+  ) => {
     setSaving(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/${endpoint}/`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(formData)
+      const url = editingId
+        ? `http://127.0.0.1:8000/api/${endpoint}/${editingId}/`
+        : `http://127.0.0.1:8000/api/${endpoint}/`;
+      const method = editingId ? "PUT" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData)
       });
       if (res.ok) {
-        alert("Saved successfully!");
-        setModal(false); setFormFunc(resetForm, resetState); fetchData();
+        alert(editingId ? "Updated successfully!" : "Saved successfully!");
+        closeModal();
+        fetchData();
       } else {
         const errorText = await res.text();
         alert("Failed to save: " + errorText);
@@ -128,14 +151,47 @@ export default function WebsiteManagement() {
   };
 
   const deleteItem = async (endpoint: string, id: number) => {
-    if(!confirm("Delete this item?")) return;
+    if (!confirm("Delete this item?")) return;
     try {
       const res = await fetch(`http://127.0.0.1:8000/api/${endpoint}/${id}/`, { method: "DELETE" });
       if (res.ok) { alert("Deleted!"); fetchData(); }
     } catch (e) { console.error(e); }
   };
 
-  const setFormFunc = (setter: any, state: any) => setter(state);
+  // Update enquiry status via PATCH
+  const updateEnquiryStatus = async (id: number, newStatus: string) => {
+    try {
+      const res = await fetch(`http://127.0.0.1:8000/api/website-enquiries/${id}/`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (res.ok) fetchData();
+      else alert("Failed to update status.");
+    } catch (e) { console.error(e); }
+  };
+
+  // Open modals for editing
+  const openEditBanner = (banner: any) => {
+    setBannerForm({ title: banner.title || "", subtitle: banner.subtitle || "", media_type: banner.media_type || "Image", media_url: banner.media_url || "", order: banner.order ?? 0, is_active: banner.is_active });
+    setEditingBannerId(banner.id);
+    setBannerModal(true);
+  };
+  const openEditGallery = (item: any) => {
+    setGalleryForm({ title: item.title || "", media_type: item.media_type || "Image", media_url: item.media_url || "", order: item.order ?? 0, is_active: item.is_active });
+    setEditingGalleryId(item.id);
+    setGalleryModal(true);
+  };
+  const openEditTestimonial = (t: any) => {
+    setTestimonialForm({ member_name: t.member_name || "", role: t.role || "Member", review: t.review || "", rating: t.rating ?? 5, profile_picture: t.profile_picture || "", is_active: t.is_active });
+    setEditingTestimonialId(t.id);
+    setTestimonialModal(true);
+  };
+
+  // Close modals and reset forms
+  const closeBannerModal = () => { setBannerModal(false); setBannerForm(defaultBannerForm); setEditingBannerId(null); };
+  const closeGalleryModal = () => { setGalleryModal(false); setGalleryForm(defaultGalleryForm); setEditingGalleryId(null); };
+  const closeTestimonialModal = () => { setTestimonialModal(false); setTestimonialForm(defaultTestimonialForm); setEditingTestimonialId(null); };
 
   // UI rendering functions
   const renderGeneralSettings = () => (
@@ -264,7 +320,7 @@ export default function WebsiteManagement() {
           <h3 className="text-xl font-bold text-white uppercase tracking-wider">Home (Website Images & Banners)</h3>
           <p className="text-xs text-zinc-500 uppercase tracking-widest mt-1">Upload Home background images and manage sliders</p>
         </div>
-        <button onClick={() => setBannerModal(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 text-xs uppercase tracking-widest transition-all">
+        <button onClick={() => { setBannerForm(defaultBannerForm); setEditingBannerId(null); setBannerModal(true); }} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 text-xs uppercase tracking-widest transition-all">
           <Plus size={16} /> Add Banner
         </button>
       </div>
@@ -279,6 +335,7 @@ export default function WebsiteManagement() {
                 <div className="w-full h-full bg-zinc-800 flex items-center justify-center text-zinc-500"><Video size={48} /></div>
               )}
               <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button onClick={() => openEditBanner(b)} className="bg-blue-500 hover:bg-blue-600 p-2 rounded-lg text-white"><Edit2 size={16}/></button>
                 <button onClick={() => deleteItem('website-banners', b.id)} className="bg-red-500 hover:bg-red-600 p-2 rounded-lg text-white"><Trash2 size={16}/></button>
               </div>
             </div>
@@ -303,7 +360,7 @@ export default function WebsiteManagement() {
           <h3 className="text-xl font-bold text-white uppercase tracking-wider">Facilities & Equipment Media</h3>
           <p className="text-xs text-zinc-500 uppercase tracking-widest mt-1">Manage studio images and videos</p>
         </div>
-        <button onClick={() => setGalleryModal(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 text-xs uppercase tracking-widest transition-all">
+        <button onClick={() => { setGalleryForm(defaultGalleryForm); setEditingGalleryId(null); setGalleryModal(true); }} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 text-xs uppercase tracking-widest transition-all">
           <Plus size={16} /> Add Media
         </button>
       </div>
@@ -317,8 +374,9 @@ export default function WebsiteManagement() {
               <div className="w-full h-full bg-zinc-800 flex flex-col items-center justify-center text-zinc-500 gap-2"><Video size={32} /></div>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 opacity-0 group-hover:opacity-100 transition-opacity p-4 flex flex-col justify-between">
-              <div className="flex justify-end">
-                <button onClick={() => deleteItem('website-gallery', g.id)} className="bg-red-500/80 hover:bg-red-500 p-2 rounded-lg text-white"><Trash2 size={16}/></button>
+              <div className="flex justify-end gap-2">
+                <button onClick={() => openEditGallery(g)} className="bg-blue-500/80 hover:bg-blue-500 p-2 rounded-lg text-white"><Edit2 size={14}/></button>
+                <button onClick={() => deleteItem('website-gallery', g.id)} className="bg-red-500/80 hover:bg-red-500 p-2 rounded-lg text-white"><Trash2 size={14}/></button>
               </div>
               <div>
                 <p className="text-white text-xs font-bold truncate">{g.title || "Media"}</p>
@@ -337,7 +395,7 @@ export default function WebsiteManagement() {
           <h3 className="text-xl font-bold text-white uppercase tracking-wider">Testimonials</h3>
           <p className="text-xs text-zinc-500 uppercase tracking-widest mt-1">Manage public reviews</p>
         </div>
-        <button onClick={() => setTestimonialModal(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 text-xs uppercase tracking-widest transition-all">
+        <button onClick={() => { setTestimonialForm(defaultTestimonialForm); setEditingTestimonialId(null); setTestimonialModal(true); }} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 text-xs uppercase tracking-widest transition-all">
           <Plus size={16} /> Add Review
         </button>
       </div>
@@ -345,7 +403,10 @@ export default function WebsiteManagement() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {testimonials.map(t => (
           <div key={t.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 relative group">
-            <button onClick={() => deleteItem('website-testimonials', t.id)} className="absolute top-4 right-4 text-zinc-600 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={16}/></button>
+            <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button onClick={() => openEditTestimonial(t)} className="text-blue-400 hover:text-blue-300"><Edit2 size={15}/></button>
+              <button onClick={() => deleteItem('website-testimonials', t.id)} className="text-zinc-600 hover:text-red-500"><Trash2 size={15}/></button>
+            </div>
             <div className="flex items-center gap-4 mb-4">
               <div className="w-12 h-12 bg-zinc-800 rounded-full flex items-center justify-center text-lg font-bold border border-zinc-700 overflow-hidden">
                 {t.profile_picture ? <img src={t.profile_picture} className="w-full h-full object-cover" /> : t.member_name[0]}
@@ -362,11 +423,25 @@ export default function WebsiteManagement() {
     </div>
   );
 
+  const statusColors: Record<string, string> = {
+    New: "bg-red-500/20 text-red-400 border border-red-500/30",
+    Read: "bg-blue-500/20 text-blue-400 border border-blue-500/30",
+    Replied: "bg-green-500/20 text-green-400 border border-green-500/30",
+    Closed: "bg-zinc-700 text-zinc-400"
+  };
+
   const renderEnquiries = () => (
     <div className="space-y-6">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-        <h3 className="text-xl font-bold text-white uppercase tracking-wider mb-1">Get Started (Web Enquiries)</h3>
-        <p className="text-xs text-zinc-500 uppercase tracking-widest mb-6">Manage incoming contacts from public site</p>
+        <div className="flex justify-between items-start mb-6">
+          <div>
+            <h3 className="text-xl font-bold text-white uppercase tracking-wider mb-1">Get Started (Web Enquiries)</h3>
+            <p className="text-xs text-zinc-500 uppercase tracking-widest">Manage incoming contacts from public site</p>
+          </div>
+          <button onClick={fetchData} className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-white transition-colors bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded-lg">
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
         
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-zinc-400">
@@ -376,26 +451,37 @@ export default function WebsiteManagement() {
                 <th className="px-4 py-3">Contact</th>
                 <th className="px-4 py-3">Subject / Message</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 rounded-r-lg">Date</th>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3 rounded-r-lg">Action</th>
               </tr>
             </thead>
             <tbody>
               {enquiries.length === 0 ? (
-                <tr><td colSpan={5} className="text-center py-8">No enquiries found</td></tr>
+                <tr><td colSpan={6} className="text-center py-8 text-zinc-500">No enquiries found</td></tr>
               ) : enquiries.map(e => (
                 <tr key={e.id} className="border-b border-zinc-800/50 hover:bg-zinc-800/20">
                   <td className="px-4 py-4 font-bold text-white">{e.full_name}</td>
-                  <td className="px-4 py-4"><p>{e.mobile_number}</p><p className="text-xs">{e.email}</p></td>
-                  <td className="px-4 py-4 max-w-[300px]">
-                    <p className="font-bold text-zinc-300">{e.subject}</p>
-                    <p className="text-xs truncate">{e.message}</p>
+                  <td className="px-4 py-4"><p className="font-medium">{e.mobile_number}</p><p className="text-xs text-zinc-500">{e.email}</p></td>
+                  <td className="px-4 py-4 max-w-[280px]">
+                    <p className="font-bold text-zinc-300 truncate">{e.subject}</p>
+                    <p className="text-xs truncate text-zinc-500 mt-0.5">{e.message}</p>
                   </td>
                   <td className="px-4 py-4">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${e.status==='New'?'bg-red-500/20 text-red-500':'bg-zinc-700 text-zinc-300'}`}>
-                      {e.status}
-                    </span>
+                    <select
+                      value={e.status}
+                      onChange={(ev) => updateEnquiryStatus(e.id, ev.target.value)}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase cursor-pointer border-0 focus:outline-none ${statusColors[e.status] || "bg-zinc-700 text-zinc-300"}`}
+                    >
+                      <option value="New">New</option>
+                      <option value="Read">Read</option>
+                      <option value="Replied">Replied</option>
+                      <option value="Closed">Closed</option>
+                    </select>
                   </td>
-                  <td className="px-4 py-4 text-xs">{new Date(e.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-4 text-xs text-zinc-500">{new Date(e.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                  <td className="px-4 py-4">
+                    <button onClick={() => deleteItem('website-enquiries', e.id)} className="text-zinc-600 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -476,18 +562,26 @@ export default function WebsiteManagement() {
       {bannerModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-6">
-            <h2 className="text-xl font-bold mb-4 uppercase">Add Banner</h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold uppercase">{editingBannerId ? "Edit Banner" : "Add Banner"}</h2>
+              <button onClick={closeBannerModal} className="text-zinc-500 hover:text-white"><X size={20}/></button>
+            </div>
             <div className="space-y-4">
               <input type="text" placeholder="Title" value={bannerForm.title} onChange={e => setBannerForm({...bannerForm, title: e.target.value})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
               <input type="text" placeholder="Subtitle" value={bannerForm.subtitle} onChange={e => setBannerForm({...bannerForm, subtitle: e.target.value})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
               <div>
                 <label className="text-xs text-zinc-500 uppercase font-bold block mb-2">Upload Image/Video</label>
                 <input type="file" accept="image/*,video/*" onChange={e => handleFileUpload(e, setBannerForm, bannerForm, 'media_url')} className="w-full text-sm text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-red-500/10 file:text-red-500 hover:file:bg-red-500/20" />
+                {bannerForm.media_url && <img src={bannerForm.media_url} className="mt-2 h-24 rounded-lg object-cover w-full" alt="Preview" />}
               </div>
               <input type="number" placeholder="Order" value={bannerForm.order} onChange={e => setBannerForm({...bannerForm, order: parseInt(e.target.value)})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
+              <div className="flex items-center gap-3">
+                <input type="checkbox" id="banner_active" checked={bannerForm.is_active} onChange={e => setBannerForm({...bannerForm, is_active: e.target.checked})} className="w-4 h-4 accent-red-500 cursor-pointer" />
+                <label htmlFor="banner_active" className="text-sm text-white font-bold uppercase tracking-widest cursor-pointer">Active</label>
+              </div>
               <div className="flex gap-4 pt-4">
-                <button onClick={() => setBannerModal(false)} className="flex-1 bg-zinc-800 hover:bg-zinc-700 py-3 rounded-xl font-bold uppercase text-xs">Cancel</button>
-                <button disabled={saving} onClick={() => saveItem('website-banners', bannerForm, setBannerModal, setBannerForm, { title: "", subtitle: "", media_type: "Image", media_url: "", order: 0, is_active: true })} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-bold uppercase text-xs">Save</button>
+                <button onClick={closeBannerModal} className="flex-1 bg-zinc-800 hover:bg-zinc-700 py-3 rounded-xl font-bold uppercase text-xs">Cancel</button>
+                <button disabled={saving} onClick={() => saveOrUpdateItem('website-banners', bannerForm, editingBannerId, closeBannerModal)} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-bold uppercase text-xs">{saving ? "Saving..." : editingBannerId ? "Update" : "Save"}</button>
               </div>
             </div>
           </div>
@@ -498,16 +592,25 @@ export default function WebsiteManagement() {
       {galleryModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-6">
-            <h2 className="text-xl font-bold mb-4 uppercase">Add Gallery Media</h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold uppercase">{editingGalleryId ? "Edit Gallery Media" : "Add Gallery Media"}</h2>
+              <button onClick={closeGalleryModal} className="text-zinc-500 hover:text-white"><X size={20}/></button>
+            </div>
             <div className="space-y-4">
               <input type="text" placeholder="Title" value={galleryForm.title} onChange={e => setGalleryForm({...galleryForm, title: e.target.value})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
               <div>
                 <label className="text-xs text-zinc-500 uppercase font-bold block mb-2">Upload Image/Video</label>
                 <input type="file" accept="image/*,video/*" onChange={e => handleFileUpload(e, setGalleryForm, galleryForm, 'media_url')} className="w-full text-sm text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-red-500/10 file:text-red-500 hover:file:bg-red-500/20" />
+                {galleryForm.media_url && <img src={galleryForm.media_url} className="mt-2 h-24 rounded-lg object-cover w-full" alt="Preview" />}
+              </div>
+              <input type="number" placeholder="Order" value={galleryForm.order} onChange={e => setGalleryForm({...galleryForm, order: parseInt(e.target.value)})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
+              <div className="flex items-center gap-3">
+                <input type="checkbox" id="gallery_active" checked={galleryForm.is_active} onChange={e => setGalleryForm({...galleryForm, is_active: e.target.checked})} className="w-4 h-4 accent-red-500 cursor-pointer" />
+                <label htmlFor="gallery_active" className="text-sm text-white font-bold uppercase tracking-widest cursor-pointer">Active</label>
               </div>
               <div className="flex gap-4 pt-4">
-                <button onClick={() => setGalleryModal(false)} className="flex-1 bg-zinc-800 hover:bg-zinc-700 py-3 rounded-xl font-bold uppercase text-xs">Cancel</button>
-                <button disabled={saving} onClick={() => saveItem('website-gallery', galleryForm, setGalleryModal, setGalleryForm, { title: "", media_type: "Image", media_url: "", order: 0, is_active: true })} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-bold uppercase text-xs">Save</button>
+                <button onClick={closeGalleryModal} className="flex-1 bg-zinc-800 hover:bg-zinc-700 py-3 rounded-xl font-bold uppercase text-xs">Cancel</button>
+                <button disabled={saving} onClick={() => saveOrUpdateItem('website-gallery', galleryForm, editingGalleryId, closeGalleryModal)} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-bold uppercase text-xs">{saving ? "Saving..." : editingGalleryId ? "Update" : "Save"}</button>
               </div>
             </div>
           </div>
@@ -518,18 +621,30 @@ export default function WebsiteManagement() {
       {testimonialModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-6">
-            <h2 className="text-xl font-bold mb-4 uppercase">Add Testimonial</h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold uppercase">{editingTestimonialId ? "Edit Testimonial" : "Add Testimonial"}</h2>
+              <button onClick={closeTestimonialModal} className="text-zinc-500 hover:text-white"><X size={20}/></button>
+            </div>
             <div className="space-y-4">
               <input type="text" placeholder="Member Name" value={testimonialForm.member_name} onChange={e => setTestimonialForm({...testimonialForm, member_name: e.target.value})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
               <input type="text" placeholder="Role (e.g. Member, Athlete)" value={testimonialForm.role} onChange={e => setTestimonialForm({...testimonialForm, role: e.target.value})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
               <textarea placeholder="Review text" value={testimonialForm.review} onChange={e => setTestimonialForm({...testimonialForm, review: e.target.value})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white min-h-[100px]" />
               <div>
+                <label className="text-xs text-zinc-500 uppercase font-bold block mb-2">Rating (1–5)</label>
+                <input type="number" min={1} max={5} value={testimonialForm.rating} onChange={e => setTestimonialForm({...testimonialForm, rating: parseInt(e.target.value)})} className="w-full bg-black border border-zinc-800 p-3 rounded-xl text-white" />
+              </div>
+              <div>
                 <label className="text-xs text-zinc-500 uppercase font-bold block mb-2">Profile Picture (Optional)</label>
                 <input type="file" accept="image/*" onChange={e => handleFileUpload(e, setTestimonialForm, testimonialForm, 'profile_picture')} className="w-full text-sm text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-red-500/10 file:text-red-500 hover:file:bg-red-500/20" />
+                {testimonialForm.profile_picture && <img src={testimonialForm.profile_picture} className="mt-2 h-16 w-16 rounded-full object-cover" alt="Preview" />}
+              </div>
+              <div className="flex items-center gap-3">
+                <input type="checkbox" id="test_active" checked={testimonialForm.is_active} onChange={e => setTestimonialForm({...testimonialForm, is_active: e.target.checked})} className="w-4 h-4 accent-red-500 cursor-pointer" />
+                <label htmlFor="test_active" className="text-sm text-white font-bold uppercase tracking-widest cursor-pointer">Active (visible on public site)</label>
               </div>
               <div className="flex gap-4 pt-4">
-                <button onClick={() => setTestimonialModal(false)} className="flex-1 bg-zinc-800 hover:bg-zinc-700 py-3 rounded-xl font-bold uppercase text-xs">Cancel</button>
-                <button disabled={saving} onClick={() => saveItem('website-testimonials', testimonialForm, setTestimonialModal, setTestimonialForm, { member_name: "", role: "Member", review: "", rating: 5, profile_picture: "", is_active: true })} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-bold uppercase text-xs">Save</button>
+                <button onClick={closeTestimonialModal} className="flex-1 bg-zinc-800 hover:bg-zinc-700 py-3 rounded-xl font-bold uppercase text-xs">Cancel</button>
+                <button disabled={saving} onClick={() => saveOrUpdateItem('website-testimonials', testimonialForm, editingTestimonialId, closeTestimonialModal)} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-bold uppercase text-xs">{saving ? "Saving..." : editingTestimonialId ? "Update" : "Save"}</button>
               </div>
             </div>
           </div>

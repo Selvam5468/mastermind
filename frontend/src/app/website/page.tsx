@@ -64,12 +64,12 @@ export default function WebsitePage() {
 
         if (testimonialsRes.ok) {
           const data = await testimonialsRes.json();
-          setTestimonials(data);
+          setTestimonials(data.filter((t: any) => t.is_active));
         }
 
         if (galleryRes.ok) {
           const data = await galleryRes.json();
-          setGallery(data);
+          setGallery(data.filter((g: any) => g.is_active));
         }
       } catch (err) {
         console.error("Failed to load website data", err);

@@ -326,30 +326,44 @@ export default function AccountLedgerPage() {
     let rowsHtml = "";
     let totalCredit = 0;
     let totalDebit = 0;
+    // Payment method split for credits
+    const pmSplit: Record<string, number> = { Cash: 0, Card: 0, "Credit Card": 0, GPay: 0, Other: 0 };
     
     txns.forEach((t, i) => {
       const isCredit = t.transaction_type === "Credit";
       const amtVal = parseFloat(t.amount) || 0.0;
-      if (isCredit) totalCredit += amtVal;
-      else totalDebit += amtVal;
+      if (isCredit) {
+        totalCredit += amtVal;
+        // Detect payment method from remarks
+        const rem = (t.remarks || "").toLowerCase();
+        if (rem.includes("gpay") || rem.includes("upi") || rem.includes("phonepe") || rem.includes("paytm")) pmSplit["GPay"] += amtVal;
+        else if (rem.includes("credit card") || rem.includes("creditcard")) pmSplit["Credit Card"] += amtVal;
+        else if (rem.includes("card") || rem.includes("debit")) pmSplit["Card"] += amtVal;
+        else if (rem.includes("cash")) pmSplit["Cash"] += amtVal;
+        else pmSplit["Other"] += amtVal;
+      } else totalDebit += amtVal;
       
       rowsHtml += `
-        <tr>
+        <tr style="background: ${i % 2 === 0 ? '#ffffff' : '#f9fafb'}">
           <td>${i + 1}</td>
           <td>${t.date}</td>
           <td>${t.invoice_number}</td>
           <td>${t.recipient_name}</td>
-          <td style="color: ${isCredit ? '#10b981' : '#ef4444'}; font-weight: bold;">${t.transaction_type}</td>
+          <td style="color: ${isCredit ? '#10b981' : '#ef4444'}; font-weight: bold;">${isCredit ? 'INCOME' : 'EXPENSE'}</td>
           <td>₹${t.opening_balance}</td>
           <td style="color: #10b981;">${isCredit ? '₹' + t.amount : '-'}</td>
           <td style="color: #ef4444;">${!isCredit ? '₹' + t.amount : '-'}</td>
           <td>₹${t.closing_balance}</td>
           <td>${t.payment_handler}</td>
+          <td style="color: #6b7280; font-size: 10px;">${t.remarks || '—'}</td>
         </tr>
       `;
     });
 
-    const currentBalance = txns.length > 0 ? parseFloat(txns[0].closing_balance) || 0.0 : 0.0;
+    const currentBalance = txns.length > 0 ? parseFloat(txns[txns.length - 1].closing_balance) || 0.0 : 0.0;
+    const dateRangeLabel = (fromDate || toDate)
+      ? `Period: ${fromDate ? fromDate : 'Beginning'} to ${toDate ? toDate : 'Today'}`
+      : `All Transactions (as of ${new Date().toLocaleDateString('en-IN')})`;
     
     printWindow.document.write(`
       <html>
@@ -361,20 +375,24 @@ export default function AccountLedgerPage() {
             .logo-sub { font-size: 9px; color: #6b7280; letter-spacing: 0.25em; text-transform: uppercase; margin-top: 3px; font-weight: bold; }
             .report-title { font-size: 18px; font-weight: bold; color: #111827; }
             .table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 11px; }
-            .table th { background-color: #f3f4f6; text-align: left; padding: 10px 8px; font-weight: bold; color: #374151; border-bottom: 1px solid #d1d5db; text-transform: uppercase; }
-            .table td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; color: #4b5563; }
+            .table th { background-color: #1f2937; color: #fff; text-align: left; padding: 10px 8px; font-weight: bold; text-transform: uppercase; }
+            .table td { padding: 9px 8px; border-bottom: 1px solid #e5e7eb; color: #4b5563; }
             .footer { margin-top: 40px; border-top: 1px solid #e5e7eb; padding-top: 15px; text-align: center; font-size: 9px; color: #9ca3af; letter-spacing: 0.1em; text-transform: uppercase; }
+            .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+            .summary-box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; background: #f9fafb; }
+            .summary-box h4 { font-size: 10px; color: #9ca3af; text-transform: uppercase; margin: 0 0 6px 0; letter-spacing: 0.1em; }
+            .summary-box p { font-size: 16px; font-weight: 900; margin: 0; font-family: monospace; }
+            .split-row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; border-bottom: 1px dashed #e5e7eb; }
+            .split-row:last-child { border-bottom: none; }
           </style>
         </head>
         <body>
-          <div style="text-align: center; margin-bottom: 30px; border-bottom: 2px solid #ef4444; padding-bottom: 20px;">
-            <img src="${window.location.origin}/Logo.png" alt="MU-FI Logo" style="width: 50px; height: 50px; margin: 0 auto 10px; display: block;" />
-            <div class="logo-text" style="font-size: 32px; font-weight: 900; letter-spacing: 0.15em; color: #ef4444; margin: 0; text-transform: uppercase;">MU-FI</div>
-            <div class="logo-sub" style="font-size: 11px; color: #6b7280; letter-spacing: 0.3em; text-transform: uppercase; margin-top: 4px; font-weight: bold;">MUSCLE FITNESS STUDIO</div>
-            <div class="report-title" style="font-size: 18px; font-weight: bold; color: #111827; text-align: center; margin-top: 15px;">
-              ACCOUNT LEDGER STATEMENT
-            </div>
-            <div style="font-size: 11px; color: #9ca3af; margin-top: 5px; text-align: center;">Generated on: ${new Date().toLocaleDateString()}</div>
+          <div style="text-align: center; margin-bottom: 30px; border-bottom: 3px solid #ef4444; padding-bottom: 20px;">
+            <img src="${window.location.origin}/Logo.png" alt="Muscle Fitness Logo" onerror="this.style.display='none'" style="width: 64px; height: 64px; margin: 0 auto 10px; display: block; object-fit: contain;" />
+            <div style="font-size: 32px; font-weight: 900; letter-spacing: 0.2em; color: #ef4444; text-transform: uppercase;">MUSCLE FITNESS</div>
+            <div style="font-size: 11px; color: #6b7280; letter-spacing: 0.3em; text-transform: uppercase; margin-top: 4px; font-weight: bold;">MU-FI STUDIO — ACCOUNTS LEDGER STATEMENT</div>
+            <div style="font-size: 11px; color: #9ca3af; margin-top: 8px; font-weight: bold;">${dateRangeLabel}</div>
+            <div style="font-size: 10px; color: #d1d5db; margin-top: 3px;">Generated on: ${new Date().toLocaleString('en-IN')}</div>
           </div>
           
           <table class="table">
@@ -386,47 +404,49 @@ export default function AccountLedgerPage() {
                 <th>Recipient / Payee</th>
                 <th>Type</th>
                 <th>Opening Bal</th>
-                <th>Credit (+)</th>
-                <th>Debit (-)</th>
+                <th>Income (+)</th>
+                <th>Expense (-)</th>
                 <th>Closing Bal</th>
                 <th>Handler</th>
+                <th>Remarks</th>
               </tr>
             </thead>
             <tbody>
               ${rowsHtml}
             </tbody>
           </table>
-
-          <div style="margin-top: 30px; border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 20px; background-color: #f9fafb; margin-bottom: 25px;">
-            <div style="display: grid; grid-template-cols: 1fr 1fr; gap: 20px; font-size: 12px; color: #4b5563;">
-              <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e5e7eb; padding-bottom: 10px;">
-                <span style="font-weight: bold; text-transform: uppercase;">Total Transactions:</span>
-                <span style="color: #111827; font-weight: 800; font-family: monospace;">${txns.length}</span>
+          
+          <div class="summary-grid">
+            <div class="summary-box">
+              <h4>Total Transactions</h4>
+              <p style="color: #111827;">${txns.length}</p>
+            </div>
+            <div class="summary-box">
+              <h4>Net Balance</h4>
+              <p style="color: #2563eb;">₹${(totalCredit - totalDebit).toFixed(2)}</p>
+            </div>
+            <div class="summary-box">
+              <h4>Total Income (Credit)</h4>
+              <p style="color: #10b981;">₹${totalCredit.toFixed(2)}</p>
+              <div style="margin-top: 8px;">
+                ${Object.entries(pmSplit).filter(([,v]) => v > 0).map(([k,v]) => `<div class="split-row"><span style="color:#6b7280;font-weight:bold;">${k}</span><span style="color:#10b981;font-weight:bold;font-family:monospace;">₹${v.toFixed(2)}</span></div>`).join('')}
               </div>
-              <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e5e7eb; padding-bottom: 10px;">
-                <span style="font-weight: bold; text-transform: uppercase;">Earned Amount:</span>
-                <span style="color: #10b981; font-weight: 800; font-family: monospace;">₹${totalCredit.toFixed(2)}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e5e7eb; padding-bottom: 10px;">
-                <span style="font-weight: bold; text-transform: uppercase;">Expense Amount:</span>
-                <span style="color: #ef4444; font-weight: 800; font-family: monospace;">₹${totalDebit.toFixed(2)}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e5e7eb; padding-bottom: 10px;">
-                <span style="font-weight: bold; text-transform: uppercase;">Current Balance:</span>
-                <span style="color: #2563eb; font-weight: 800; font-family: monospace;">₹${currentBalance.toFixed(2)}</span>
-              </div>
+            </div>
+            <div class="summary-box">
+              <h4>Total Expense (Debit)</h4>
+              <p style="color: #ef4444;">₹${totalDebit.toFixed(2)}</p>
             </div>
           </div>
           
-          <div class="footer" style="margin-top: 40px; border-top: 1px solid #e5e7eb; padding-top: 20px; text-align: center; font-size: 10px; color: #9ca3af; letter-spacing: 0.15em; text-transform: uppercase; font-weight: bold;">
-            END OF STATEMENT // MU-FI MUSCLE FITNESS STUDIO OPERATIONS
+          <div class="footer">
+            END OF STATEMENT // MUSCLE FITNESS STUDIO — DEVELOPED BY WAYNETECH INDIA
           </div>
           <script>
             window.onload = function() {
               window.print();
               window.close();
             }
-          </script>
+          <\/script>
         </body>
       </html>
     `);
@@ -461,10 +481,18 @@ export default function AccountLedgerPage() {
   // Dynamic calculations
   let totalCredit = 0;
   let totalDebit = 0;
+  const uiPmSplit: Record<string, number> = { Cash: 0, Card: 0, "Credit Card": 0, GPay: 0, Other: 0 };
+
   filteredLedger.forEach((item) => {
     const amt = parseFloat(item.amount) || 0.0;
     if (item.transaction_type === "Credit") {
       totalCredit += amt;
+      const rem = (item.remarks || "").toLowerCase();
+      if (rem.includes("gpay") || rem.includes("upi") || rem.includes("phonepe") || rem.includes("paytm")) uiPmSplit["GPay"] += amt;
+      else if (rem.includes("credit card") || rem.includes("creditcard")) uiPmSplit["Credit Card"] += amt;
+      else if (rem.includes("card") || rem.includes("debit")) uiPmSplit["Card"] += amt;
+      else if (rem.includes("cash")) uiPmSplit["Cash"] += amt;
+      else uiPmSplit["Other"] += amt;
     } else {
       totalDebit += amt;
     }
@@ -585,11 +613,11 @@ export default function AccountLedgerPage() {
               <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-500 uppercase tracking-widest text-[9px] font-bold select-none">
                 <th className="py-4 px-6">S.NO</th>
                 <th className="py-4 px-6">DATE</th>
-                <th className="py-4 px-6">RECEIPENT NAME</th>
-                <th className="py-4 px-6">STATUS TYPE</th>
+                <th className="py-4 px-6">RECIPIENT NAME</th>
+                <th className="py-4 px-6">INCOME / EXPENSE</th>
                 <th className="py-4 px-6 text-right">OPENING BAL</th>
-                <th className="py-4 px-6 text-right">CREDIT (+)</th>
-                <th className="py-4 px-6 text-right">DEBIT (-)</th>
+                <th className="py-4 px-6 text-right">INCOME (+)</th>
+                <th className="py-4 px-6 text-right">EXPENSE (-)</th>
                 <th className="py-4 px-6 text-right">CLOSING BAL</th>
                 <th className="py-4 px-6">HANDLER</th>
                 <th className="py-4 px-6">REMARKS</th>
@@ -620,7 +648,7 @@ export default function AccountLedgerPage() {
                             ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400"
                             : "bg-red-950/40 border border-red-800/40 text-red-400"
                         }`}>
-                          {item.transaction_type}
+                          {isCredit ? 'INCOME' : 'EXPENSE'}
                         </span>
                       </td>
                       <td className="py-4.5 px-6 font-mono text-right text-zinc-400">₹{parseFloat(item.opening_balance).toFixed(2)}</td>
@@ -652,8 +680,16 @@ export default function AccountLedgerPage() {
               <tfoot>
                 <tr className="bg-zinc-950/80 border-t border-zinc-900/80 font-bold text-zinc-200 uppercase tracking-widest text-[9px]">
                   <td colSpan={5} className="py-5 px-6 text-right pr-8">Filtered Totals:</td>
-                  <td className="py-5 px-6 text-right text-emerald-400 text-xs font-black">₹{totalCredit.toFixed(2)}</td>
-                  <td className="py-5 px-6 text-right text-red-400 text-xs font-black">₹{totalDebit.toFixed(2)}</td>
+                  <td className="py-5 px-6 text-right text-emerald-400 text-xs font-black">
+                    ₹{totalCredit.toFixed(2)}
+                    {Object.entries(uiPmSplit).filter(([,v]) => v > 0).map(([k,v]) => (
+                      <div key={k} className="text-[9px] text-emerald-400/80 font-semibold mt-1 flex justify-between">
+                        <span className="text-zinc-500">{k}</span>
+                        <span>₹{v.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </td>
+                  <td className="py-5 px-6 text-right text-red-400 text-xs font-black align-top">₹{totalDebit.toFixed(2)}</td>
                   <td colSpan={4}></td>
                 </tr>
               </tfoot>

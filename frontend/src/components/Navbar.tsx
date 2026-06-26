@@ -281,7 +281,7 @@ export default function Navbar() {
       name: "Studio Site",
       href: "/website",
       icon: <Code className="w-[18px] h-[18px]" />,
-      visible: true,
+      visible: user?.role !== "Member",
     },
   ];
 
@@ -303,9 +303,6 @@ export default function Navbar() {
           <div className="flex flex-col justify-center">
             <span className="font-headline text-lg text-white uppercase tracking-tighter transition-all duration-500">
               Muscle Fitness MU-Fi
-            </span>
-            <span className="text-[8px] text-[#ff535b] block tracking-[0.25em] font-semibold mt-0.5 transition-colors duration-500">
-              REDEFINING FITNESS
             </span>
           </div>
         </Link>
@@ -360,80 +357,80 @@ export default function Navbar() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-w-max pointer-events-auto">
             <div className="flex space-x-1 h-12 items-end">
 
-            {navItems.map((item, idx) => {
-              if (!item.visible) return null;
+              {navItems.map((item, idx) => {
+                if (!item.visible) return null;
 
-              if (item.subItems) {
-                const isParentActive = item.subItems.some(sub => pathname.startsWith(sub.href));
-                const visibleSubItems = item.subItems.filter(sub => sub.visible);
-                if (visibleSubItems.length === 0) return null;
+                if (item.subItems) {
+                  const isParentActive = item.subItems.some(sub => pathname.startsWith(sub.href));
+                  const visibleSubItems = item.subItems.filter(sub => sub.visible);
+                  if (visibleSubItems.length === 0) return null;
+
+                  return (
+                    <div
+                      key={idx}
+                      className="relative group h-full flex items-center select-none"
+                    >
+                      {/* Parent Trigger */}
+                      <div
+                        className={`flex items-center gap-2 px-4 h-full border-b-[2px] text-xs font-medium tracking-widest uppercase transition-all duration-300 cursor-pointer pb-0.5 ${isParentActive
+                          ? "border-amber-500 text-amber-500 bg-amber-500/5 font-semibold"
+                          : "border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-800"
+                          }`}
+                      >
+                        <span className={isParentActive ? "text-amber-500" : "text-zinc-500"}>
+                          {item.icon}
+                        </span>
+                        <span>{item.name}</span>
+                        <span className="text-[8px] opacity-60 ml-1.5 group-hover:rotate-180 transition-transform duration-200">▼</span>
+                      </div>
+
+                      {/* Submenu Dropdown Panel */}
+                      <div className="absolute left-0 top-full mt-0 w-48 origin-top-left bg-zinc-950/95 backdrop-blur-md border border-zinc-900 rounded-b-lg shadow-2xl transition-all duration-200 opacity-0 invisible translate-y-2 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 z-50 py-1.5">
+                        {visibleSubItems.map((sub, subIdx) => {
+                          const isSubActive = pathname.startsWith(sub.href);
+                          return (
+                            <Link
+                              key={subIdx}
+                              href={sub.href}
+                              className={`flex items-center gap-3 px-4 py-2.5 text-xs transition-all duration-200 uppercase tracking-widest ${isSubActive
+                                ? "text-amber-500 bg-amber-500/10 font-bold"
+                                : "text-zinc-400 hover:text-amber-500 hover:bg-zinc-900/50"
+                                }`}
+                            >
+                              <span className={isSubActive ? "text-amber-500" : "text-zinc-500"}>
+                                {sub.icon}
+                              </span>
+                              <span>{sub.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const isActive = item.href ? pathname.startsWith(item.href) : false;
 
                 return (
-                  <div
+                  <Link
                     key={idx}
-                    className="relative group h-full flex items-center select-none"
+                    href={item.href || "#"}
+                    className={`flex items-center gap-2 px-4 h-full border-b-[2px] text-xs font-medium tracking-widest uppercase transition-all duration-300 select-none pb-0.5 ${isActive
+                      ? "border-amber-500 text-amber-500 bg-amber-500/5 font-semibold"
+                      : "border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-800"
+                      }`}
                   >
-                    {/* Parent Trigger */}
-                    <div
-                      className={`flex items-center gap-2 px-4 h-full border-b-[2px] text-xs font-medium tracking-widest uppercase transition-all duration-300 cursor-pointer pb-0.5 ${isParentActive
-                        ? "border-amber-500 text-amber-500 bg-amber-500/5 font-semibold"
-                        : "border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-800"
-                        }`}
-                    >
-                      <span className={isParentActive ? "text-amber-500" : "text-zinc-500"}>
-                        {item.icon}
-                      </span>
-                      <span>{item.name}</span>
-                      <span className="text-[8px] opacity-60 ml-1.5 group-hover:rotate-180 transition-transform duration-200">▼</span>
-                    </div>
-
-                    {/* Submenu Dropdown Panel */}
-                    <div className="absolute left-0 top-full mt-0 w-48 origin-top-left bg-zinc-950/95 backdrop-blur-md border border-zinc-900 rounded-b-lg shadow-2xl transition-all duration-200 opacity-0 invisible translate-y-2 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 z-50 py-1.5">
-                      {visibleSubItems.map((sub, subIdx) => {
-                        const isSubActive = pathname.startsWith(sub.href);
-                        return (
-                          <Link
-                            key={subIdx}
-                            href={sub.href}
-                            className={`flex items-center gap-3 px-4 py-2.5 text-xs transition-all duration-200 uppercase tracking-widest ${isSubActive
-                              ? "text-amber-500 bg-amber-500/10 font-bold"
-                              : "text-zinc-400 hover:text-amber-500 hover:bg-zinc-900/50"
-                              }`}
-                          >
-                            <span className={isSubActive ? "text-amber-500" : "text-zinc-500"}>
-                              {sub.icon}
-                            </span>
-                            <span>{sub.name}</span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
+                    <span className={isActive ? "text-amber-500" : "text-zinc-500"}>
+                      {item.icon}
+                    </span>
+                    <span>{item.name}</span>
+                  </Link>
                 );
-              }
+              })}
 
-              const isActive = item.href ? pathname.startsWith(item.href) : false;
-
-              return (
-                <Link
-                  key={idx}
-                  href={item.href || "#"}
-                  className={`flex items-center gap-2 px-4 h-full border-b-[2px] text-xs font-medium tracking-widest uppercase transition-all duration-300 select-none pb-0.5 ${isActive
-                    ? "border-amber-500 text-amber-500 bg-amber-500/5 font-semibold"
-                    : "border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-800"
-                    }`}
-                >
-                  <span className={isActive ? "text-amber-500" : "text-zinc-500"}>
-                    {item.icon}
-                  </span>
-                  <span>{item.name}</span>
-                </Link>
-              );
-            })}
-
+            </div>
           </div>
         </div>
-      </div>
       </div>
 
     </nav>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { 
+import {
   User, Phone, Mail, MapPin, Scale, Activity, Flame,
   Calendar, Award, Sparkles, ChevronLeft, Dumbbell, AlertCircle, CheckCircle2, Image as ImageIcon
 } from "lucide-react";
@@ -11,7 +11,7 @@ import GymToast from "@/components/GymToast";
 
 export default function PublicRegisterPage() {
   const router = useRouter();
-  
+
   // Form Fields
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -28,10 +28,10 @@ export default function PublicRegisterPage() {
   const [fitnessGoal, setFitnessGoal] = useState("Muscle Gain");
   const [profilePicture, setProfilePicture] = useState("");
   const [expectedPackage, setExpectedPackage] = useState("");
-  
+
   // Dynamic packages list
   const [packages, setPackages] = useState<any[]>([]);
-  
+
   // UI states
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -141,25 +141,25 @@ export default function PublicRegisterPage() {
 
   return (
     <main className="min-h-screen bg-[#EEF2F7] text-[#0F172A] font-sans flex flex-col relative overflow-x-hidden select-none selection:bg-red-200 selection:text-red-650">
-      
+
       {/* 1. Faded Logo Backdrop Vector Overlays */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
         {/* Faded SVG Dumbbell vector logo */}
         <Dumbbell className="w-[450px] h-[450px] text-red-500/[0.03] absolute -top-10 -left-10 rotate-12" />
         <Dumbbell className="w-[500px] h-[500px] text-red-500/[0.02] absolute -bottom-20 -right-20 -rotate-12" />
-        
+
         {/* App icon image fading in background center */}
-        <img 
-          src="/icon.png" 
+        <img
+          src="/icon.png"
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          className="absolute w-[350px] h-[350px] opacity-[0.03] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-6 select-none" 
-          alt="Faded App Logo" 
+          className="absolute w-[350px] h-[350px] opacity-[0.03] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-6 select-none"
+          alt="Faded App Logo"
         />
-        
+
         {/* Ambient radial gradients */}
         <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(at_0%_0%,rgba(225,29,72,0.02)_0px,transparent_50%),radial-gradient(at_50%_0%,rgba(94,234,212,0.01)_0px,transparent_50%)]" />
       </div>
-      
+
       {/* Header bar */}
       <header className="w-full max-w-7xl mx-auto px-4 py-6 z-10 flex justify-between items-center relative">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => router.push("/")}>
@@ -171,7 +171,7 @@ export default function PublicRegisterPage() {
             <span className="text-[8px] text-[#64748B] block tracking-[0.3em] font-semibold -mt-0.5">MUSCLE FITNESS</span>
           </div>
         </div>
-        
+
         <button
           onClick={() => {
             if (navigator.clipboard) {
@@ -218,7 +218,7 @@ export default function PublicRegisterPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">
-                
+
                 {/* 1. Profile Picture Upload */}
                 <div className="space-y-2 pb-4 border-b border-zinc-200/60 flex flex-col items-center">
                   <span className="text-[9px] text-[#64748B] uppercase tracking-widest font-black block self-start pl-0.5 mb-2">MEMBER AVATAR PROFILE PICTURE</span>
@@ -266,7 +266,7 @@ export default function PublicRegisterPage() {
                     <User className="w-4 h-4 text-red-500" />
                     <span>Personal Details</span>
                   </h3>
-                  
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-[9px] text-[#64748B] uppercase tracking-widest font-bold block pl-0.5">FIRST NAME</label>
@@ -338,13 +338,12 @@ export default function PublicRegisterPage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[9px] text-[#64748B] uppercase tracking-widest font-bold block pl-0.5">EMAIL COORDINATES</label>
+                      <label className="text-[9px] text-[#64748B] uppercase tracking-widest font-bold block pl-0.5">EMAIL ADDRESS</label>
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="bruce@waynecorp.com"
                         className="w-full bg-white border border-zinc-200 focus:border-red-500 focus:ring-1 focus:ring-red-500/10 rounded-lg py-3 px-4 text-xs text-[#0F172A] outline-none font-semibold transition-all duration-200"
                       />
                     </div>
@@ -385,7 +384,6 @@ export default function PublicRegisterPage() {
                         type="text"
                         value={occupation}
                         onChange={(e) => setOccupation(e.target.value)}
-                        placeholder="CEO / Vigilante (Optional)"
                         className="w-full bg-white border border-zinc-200 focus:border-red-500 focus:ring-1 focus:ring-red-500/10 rounded-lg py-3 px-4 text-xs text-[#0F172A] outline-none font-semibold transition-all duration-200"
                       />
                     </div>
@@ -422,21 +420,85 @@ export default function PublicRegisterPage() {
                     </div>
                   </div>
 
-                  {bmiVal && (
-                    <motion.div 
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="bg-white border border-zinc-200 rounded-xl p-4 flex items-center justify-between shadow-sm"
-                    >
-                      <div>
-                        <span className="text-[8px] text-[#64748B] font-bold block uppercase tracking-widest mb-0.5">Calculated Body Mass Index (BMI)</span>
-                        <span className="text-base font-mono font-black text-[#0F172A] leading-none">{bmiVal}</span>
-                      </div>
-                      <span className={`px-2.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border ${getBmiDescriptor(parseFloat(bmiVal)).color}`}>
-                        {getBmiDescriptor(parseFloat(bmiVal)).text}
-                      </span>
-                    </motion.div>
-                  )}
+                  {bmiVal && (() => {
+                    const bmi = parseFloat(bmiVal);
+                    const desc = getBmiDescriptor(bmi);
+                    // Needle position: BMI scale 10–40, clamped
+                    const clampedBmi = Math.min(40, Math.max(10, bmi));
+                    const needlePercent = ((clampedBmi - 10) / 30) * 100;
+                    const segments = [
+                      { label: "Underweight", color: "#f59e0b", width: "28%", tip: "Below 18.5" },
+                      { label: "Normal", color: "#10b981", width: "22%", tip: "18.5 – 24.9" },
+                      { label: "Overweight", color: "#f97316", width: "17%", tip: "25 – 29.9" },
+                      { label: "Obese", color: "#ef4444", width: "33%", tip: "30 and above" },
+                    ];
+                    const tips: Record<string, string> = {
+                      "UNDERWEIGHT": "Consider increasing caloric intake with protein-rich foods.",
+                      "NORMAL WEIGHT": "Excellent! Maintain your current healthy lifestyle.",
+                      "OVERWEIGHT": "Cardio + strength training can help achieve ideal range.",
+                      "OBESE CLEARANCE": "Consult a nutritionist & start a structured fitness plan.",
+                    };
+                    return (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.4 }}
+                        className="bg-white border border-zinc-200 rounded-2xl p-5 shadow-md space-y-4"
+                      >
+                        {/* Header row */}
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <span className="text-[8px] text-[#64748B] font-black uppercase tracking-[0.3em] block mb-1">Body Mass Index (BMI)</span>
+                            <div className="flex items-end gap-2">
+                              <span className="text-4xl font-black text-[#0F172A] leading-none font-mono">{bmiVal}</span>
+                              <span className="text-[9px] text-zinc-400 font-bold mb-1">kg/m²</span>
+                            </div>
+                          </div>
+                          <span className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border ${desc.color}`}>
+                            {desc.text}
+                          </span>
+                        </div>
+
+                        {/* Gradient gauge bar */}
+                        <div className="space-y-1.5">
+                          <div className="relative h-4 rounded-full overflow-hidden flex" style={{ background: "linear-gradient(to right, #f59e0b 0%, #10b981 28%, #f97316 50%, #ef4444 100%)" }}>
+                            {/* Needle */}
+                            <motion.div
+                              initial={{ left: "0%" }}
+                              animate={{ left: `${needlePercent}%` }}
+                              transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
+                              className="absolute top-0 h-full w-0.5 bg-white shadow-[0_0_4px_rgba(0,0,0,0.5)]"
+                              style={{ transform: "translateX(-50%)" }}
+                            />
+                          </div>
+                          {/* Scale labels */}
+                          <div className="flex justify-between text-[7px] text-zinc-400 font-bold uppercase tracking-wider px-0.5">
+                            <span>10</span>
+                            <span className="text-amber-500">18.5</span>
+                            <span className="text-emerald-500">25</span>
+                            <span className="text-orange-500">30</span>
+                            <span>40+</span>
+                          </div>
+                        </div>
+
+                        {/* Category pills */}
+                        <div className="flex gap-1.5 flex-wrap">
+                          {segments.map((s) => (
+                            <div key={s.label} className="flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-100 bg-zinc-50">
+                              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: s.color }} />
+                              <span className="text-[8px] font-bold text-zinc-500 uppercase tracking-wider">{s.label}</span>
+                              <span className="text-[7px] text-zinc-400">{s.tip}</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Health tip */}
+                        <p className="text-[9px] text-zinc-500 bg-zinc-50 border border-zinc-100 rounded-lg px-3 py-2 font-medium leading-relaxed">
+                          💡 {tips[desc.text] || "Consult a healthcare professional for personalized advice."}
+                        </p>
+                      </motion.div>
+                    );
+                  })()}
 
                   <div className="space-y-1.5">
                     <label className="text-[9px] text-[#64748B] uppercase tracking-widest font-bold block pl-0.5">TARGET WORKOUT GOAL</label>
@@ -460,7 +522,7 @@ export default function PublicRegisterPage() {
                     <MapPin className="w-4 h-4 text-red-500" />
                     <span>Physical Coordinates</span>
                   </h3>
-                  
+
                   <div className="space-y-1.5">
                     <label className="text-[9px] text-[#64748B] uppercase tracking-widest font-bold block pl-0.5">PHYSICAL ADDRESS</label>
                     <textarea
@@ -525,13 +587,13 @@ export default function PublicRegisterPage() {
               <h2 className="text-xl font-black uppercase tracking-[0.1em] text-[#0F172A]">
                 REGISTRATION RECEIVED
               </h2>
-              
+
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 mt-3 text-[10px] text-emerald-600 font-extrabold uppercase tracking-widest">
                 STATUS: WAITING VERIFICATION
               </div>
 
               <p className="text-[#64748B] text-xs tracking-wider max-w-sm leading-relaxed mt-6 mb-8 uppercase font-semibold">
-                Your athlete profile is queued in the MU-FI master terminal. 
+                Your athlete profile is queued in the MU-FI master terminal.
                 Please approach the gym counter to settle admission fees and assign your membership contract package.
               </p>
 

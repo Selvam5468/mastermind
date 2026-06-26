@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { User, Lock, Dumbbell, AlertCircle, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import ThreeCanvas from "@/components/ThreeCanvas";
@@ -165,16 +164,7 @@ export default function LoginPage() {
 
       {/* 2. Interactive HTML Overlay */}
       <div className="absolute inset-0 z-10 w-full h-full flex flex-col items-center justify-center p-4">
-        {/* Visit Studio Site (Top Right) */}
-        <div className="absolute top-6 right-6 z-20 pointer-events-auto">
-          <Link
-            href="/website"
-            className="px-4 py-2 border border-zinc-800 hover:border-red-500/50 hover:bg-red-950/10 rounded-lg text-xs font-semibold text-zinc-400 hover:text-red-500 uppercase tracking-widest transition-all duration-300 flex items-center gap-1.5 cursor-pointer bg-black/40 backdrop-blur-sm"
-          >
-            <span>Visit Studio Site</span>
-            <Dumbbell className="w-3.5 h-3.5" />
-          </Link>
-        </div>
+
 
         {/* Title Group - Glides up and scales down once Intro concludes */}
         <motion.div

@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { 
-  Plus, Search, Edit2, Trash2, X, Shield, Users, Calendar, 
-  Phone, Mail, MapPin, User, Award, CheckCircle, AlertCircle, 
+import {
+  Plus, Search, Edit2, Trash2, X, Shield, Users, Calendar,
+  Phone, Mail, MapPin, User, Award, CheckCircle, AlertCircle,
   Briefcase, GraduationCap, Clock, HelpCircle, Eye, EyeOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -152,7 +152,7 @@ export default function StaffPage() {
         const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
         const decoded = JSON.parse(atob(base64));
         const perms = decoded.permissions || {};
-        
+
         if (perms["Staff Management"]?.includes("View") || perms["User Management"]?.includes("View")) {
           setAuthorized(true);
           fetchStaff();
@@ -208,11 +208,11 @@ export default function StaffPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     const nameParts = fullName.trim().split(/\s+/);
     const fName = nameParts[0] || "";
     const lName = nameParts.slice(1).join(" ") || "";
-    
+
     // Construct payload matching fields requested
     const payload: Record<string, any> = {
       first_name: fName,
@@ -331,7 +331,7 @@ export default function StaffPage() {
       <Navbar />
 
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 z-10 flex flex-col justify-start">
-        
+
         {/* Upper Header Block */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
@@ -369,7 +369,7 @@ export default function StaffPage() {
           <table className="w-full border-collapse text-left min-w-[950px] text-xs">
             <thead>
               <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-500 uppercase tracking-widest text-[9px] font-bold select-none">
-                <th className="py-4 px-6">AVATAR</th>
+                <th className="py-4 px-6">PROFILE</th>
                 <th className="py-4 px-6">FULL NAME</th>
                 <th className="py-4 px-6">ROLE TYPE</th>
                 <th className="py-4 px-6">MOBILE</th>
@@ -434,11 +434,10 @@ export default function StaffPage() {
                       )}
                     </td>
                     <td className="py-4.5 px-6">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
-                        s.status === "Active"
-                          ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400"
-                          : "bg-zinc-900 border border-zinc-800 text-zinc-500"
-                      }`}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${s.status === "Active"
+                        ? "bg-emerald-950/40 border border-emerald-800/40 text-emerald-400"
+                        : "bg-zinc-900 border border-zinc-800 text-zinc-500"
+                        }`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${s.status === "Active" ? "bg-emerald-400 animate-ping" : "bg-zinc-650"}`} />
                         {s.status}
                       </span>
@@ -474,7 +473,7 @@ export default function StaffPage() {
       <AnimatePresence>
         {panelMode && (
           <div className="fixed inset-0 z-50 flex justify-end">
-            
+
             {/* Overlay backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -492,7 +491,7 @@ export default function StaffPage() {
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className="w-full max-w-[500px] h-full bg-zinc-950 border-l border-zinc-900 relative z-10 flex flex-col shadow-2xl"
             >
-              
+
               {/* Header strip */}
               <div className="p-6 border-b border-zinc-900 flex justify-between items-center bg-black/40">
                 <div>
@@ -515,10 +514,10 @@ export default function StaffPage() {
               {/* Form inputs container */}
               <div className="flex-grow overflow-y-auto p-6 space-y-6 custom-scrollbar text-zinc-200">
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  
+
                   {/* Photo Profile Picture Upload */}
                   <div className="space-y-2 pb-4 border-b border-zinc-900 flex flex-col items-center select-none">
-                    <span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block self-start pl-0.5 mb-2">STAFF AVATAR PROFILE PICTURE</span>
+                    <span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block self-start pl-0.5 mb-2">STAFF PROFILE PICTURE</span>
                     <div className="flex items-center gap-4 w-full">
                       {profilePicture ? (
                         <div className="relative w-16 h-16 rounded-full overflow-hidden border border-zinc-800 bg-zinc-950 flex items-center justify-center shadow-md">
@@ -552,7 +551,7 @@ export default function StaffPage() {
                           }}
                           className="w-full text-xs text-zinc-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-zinc-800 file:text-[9px] file:font-bold file:uppercase file:bg-zinc-900 file:text-zinc-300 hover:file:bg-zinc-850 cursor-pointer"
                         />
-                        <p className="text-[8px] text-zinc-500 uppercase tracking-wider font-mono">JPG, PNG, WEBP. MAX 2MB.</p>
+                        <p className="text-[8px] text-zinc-500 uppercase tracking-wider font-mono">JPG, PNG, MAX 2MB.</p>
                       </div>
                     </div>
                   </div>
@@ -579,7 +578,6 @@ export default function StaffPage() {
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. John Doe"
                       className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none uppercase font-semibold"
                     />
                   </div>
@@ -592,7 +590,6 @@ export default function StaffPage() {
                         type="text"
                         value={aadharNumber}
                         onChange={(e) => setAadharNumber(e.target.value)}
-                        placeholder="e.g. 1234 5678 9012"
                         className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none font-semibold"
                       />
                     </div>
@@ -616,7 +613,6 @@ export default function StaffPage() {
                         required
                         value={mobileNumber}
                         onChange={(e) => setMobileNumber(e.target.value)}
-                        placeholder="e.g. 9876543210"
                         className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none font-mono"
                       />
                     </div>
@@ -627,7 +623,6 @@ export default function StaffPage() {
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="name@fitness.com"
                         className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none font-semibold"
                       />
                     </div>

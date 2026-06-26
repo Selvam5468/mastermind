@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { 
   Plus, Search, Edit2, Eye, Trash2, X, Calendar, 
   DollarSign, IndianRupee, Activity, Medal, ShieldAlert, Award, 
@@ -127,6 +127,15 @@ export default function MembershipsPage() {
   // Filters for Active Members tab
   const [packageFilter, setPackageFilter] = useState("All");
   const [genderFilter, setGenderFilter] = useState("All");
+
+  // Handle ?tab= URL param (e.g., from Dashboard redirect)
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'renewals') setActiveTab('renewals');
+    else if (tabParam === 'inactive') setActiveTab('inactive');
+    else if (tabParam === 'packages') setActiveTab('packages');
+  }, [searchParams]);
 
   // Reset pagination on tab switches
   useEffect(() => {
@@ -1509,14 +1518,7 @@ export default function MembershipsPage() {
                               
                               {openActionId === m.id && (
                                 <div className="absolute right-12 top-10 w-40 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl z-50 overflow-hidden text-left flex flex-col p-1 animate-in fade-in zoom-in duration-200">
-                                  <button 
-                                    onClick={(e) => { e.stopPropagation(); setOpenActionId(null); handlePrintMembershipInvoice(m); }}
-                                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-500 hover:bg-zinc-900 rounded-md transition-colors w-full text-left flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5" />
-                                    <span>Print</span>
-                                  </button>
-                                  <button 
+                                   <button 
                                     onClick={(e) => { e.stopPropagation(); setOpenActionId(null); handleOpenViewMembership(m); }}
                                     className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-500 hover:bg-zinc-900 rounded-md transition-colors w-full text-left flex items-center gap-2 cursor-pointer"
                                   >
@@ -1776,12 +1778,12 @@ export default function MembershipsPage() {
 
               <div className="glassmorphism rounded-2xl p-5 border border-zinc-900/60 flex items-center gap-4 relative overflow-hidden">
                 <div className="w-12 h-12 rounded-xl bg-emerald-950/20 border border-emerald-500/10 flex items-center justify-center text-emerald-400">
-                  <ShieldAlert className="w-6 h-6" />
+                  <RefreshCw className="w-6 h-6" />
                 </div>
                 <div>
-                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">GATEWAY VERIFICATION</span>
-                  <h3 className="text-xl font-black text-emerald-400 block mt-0.5 uppercase text-xs tracking-wider">
-                    ACCESS REVOKED
+                  <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">REJOINING POTENTIAL</span>
+                  <h3 className="text-xl font-black text-emerald-400 block mt-0.5 uppercase">
+                    {inactiveCount} RECOVERABLE
                   </h3>
                 </div>
               </div>
@@ -2109,7 +2111,7 @@ export default function MembershipsPage() {
                         onChange={(e) => setAssignTrainerId(e.target.value)}
                         className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none cursor-pointer"
                       >
-                        <option value="">NO TRAINER ASSIGNED</option>
+                        <option value="">ALL TRAINER</option>
                         {trainers
                           .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
                           .map(t => (
@@ -2437,7 +2439,7 @@ export default function MembershipsPage() {
                         onChange={(e) => setRenewTrainerId(e.target.value)}
                         className="w-full bg-zinc-950 border border-zinc-850 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-350 outline-none cursor-pointer font-bold"
                       >
-                        <option value="">NO TRAINER ASSIGNED</option>
+                        <option value="">ALL TRAINER</option>
                         {trainers
                           .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
                           .map(t => (

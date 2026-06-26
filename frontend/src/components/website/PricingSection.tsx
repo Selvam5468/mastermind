@@ -108,7 +108,7 @@ export default function PricingSection({ packages = [] }: PricingSectionProps) {
 
                 <div className="flex items-baseline gap-1">
                   <span className="text-4xl md:text-5xl font-black font-headline text-white">
-                    ${plan.price}
+                    ₹{plan.price}
                   </span>
                   <span className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">
                     / {plan.duration_months ? `${plan.duration_months} MONTHS` : 'MONTH'}

@@ -865,7 +865,7 @@ export default function MembersPage() {
     <div className="min-h-screen bg-zinc-950 auth-theme text-white font-sans flex flex-col relative overflow-x-hidden select-none">
       <Navbar />
 
-      <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 z-10 flex flex-col justify-start">
+      <main className="flex-grow w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 z-10 flex flex-col justify-start">
 
         {/* Module Title Section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
@@ -915,7 +915,7 @@ export default function MembersPage() {
               className="flex items-center justify-center gap-2 bg-zinc-900 border border-zinc-850 text-zinc-350 hover:bg-zinc-800 active:bg-zinc-950 font-bold text-xs uppercase tracking-widest rounded-lg px-5 py-3.5 transition-all duration-300 cursor-pointer"
             >
               <PlusCircle className="w-4 h-4 stroke-[3]" />
-              <span>COPY REGISTER LINK</span>
+              <span>QR Code LINK</span>
             </button>
 
             <button
@@ -972,7 +972,7 @@ export default function MembersPage() {
 
           /* Data Grid Table */
           <div className="space-y-6">
-            <div className="w-full overflow-x-auto rounded-xl border border-zinc-900/60 bg-black/30 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            <div className="w-full overflow-x-auto">
               <table className="w-full border-collapse text-left min-w-[850px] text-xs">
                 <thead>
                   <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-500 uppercase tracking-widest text-[9px] font-bold select-none">
@@ -983,7 +983,7 @@ export default function MembersPage() {
                     <th className="py-4 px-6">MOBILE</th>
                     <th className="py-4 px-6">EMAIL</th>
                     <th className="py-4 px-6">STATUS</th>
-                    <th className="py-4 px-6 text-center pr-8">OPERATE</th>
+                    <th className="py-4 px-6 text-center pr-8">#</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
@@ -1027,24 +1027,23 @@ export default function MembersPage() {
                             {m.status}
                           </span>
                         </td>
-                        <td className="py-4.5 px-6 text-center pr-6 space-x-1.5 flex items-center justify-center relative">
+                        <td className="py-4.5 px-6 text-center pr-6 flex items-center justify-center" style={{ overflow: 'visible' }}>
 
                           {/* ACTION DROPDOWN */}
-                          <div className="relative group">
-                            <button className="flex items-center gap-1 bg-zinc-950 border border-zinc-800 hover:border-red-500 text-zinc-300 px-3 py-2 rounded text-[10px] font-bold uppercase tracking-widest transition-all">
-                              <span>Action</span>
-                              <ChevronRight className="w-3 h-3 rotate-90" />
+                          <div className="relative group" style={{ overflow: 'visible' }}>
+                            <button className="flex items-center justify-center w-8 h-8 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-400 rounded transition-all">
+                              <ChevronRight className="w-4 h-4 rotate-90" />
                             </button>
-                            <div className="absolute right-0 top-full mt-1 w-44 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 overflow-hidden flex flex-col">
-                              
+                            <div className="absolute right-0 top-full mt-1 w-52 bg-zinc-950 border border-zinc-800 rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-[999] flex flex-col" style={{ overflow: 'visible' }}>
+
                               <button onClick={() => window.print()} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
                                 <Eye className="w-3.5 h-3.5" /> View / Print
                               </button>
-                              
+
                               <button onClick={() => handleOpenEdit(m)} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
                                 <Edit2 className="w-3.5 h-3.5" /> Edit Profile
                               </button>
-                              
+
                               {!memberships.some(ms => ms.member === m.id && ms.status !== "Cancelled") ? (
                                 <button onClick={() => handleOpenAssign(m)} className="text-left px-4 py-2.5 text-[10px] text-amber-500 hover:bg-amber-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
                                   <Award className="w-3.5 h-3.5" /> Assign Package
@@ -1078,8 +1077,8 @@ export default function MembersPage() {
               </table>
             </div>
 
-            {/* Apple-Style Glassmorphic Pagination Controls */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/70 backdrop-blur-md border border-white/40 shadow-xl rounded-2xl p-4.5 select-none text-zinc-900">
+            {/* Standard Pagination Controls */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 select-none">
               <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-500">
                 SHOWING {(currentPage - 1) * itemsPerPage + 1} TO {Math.min(currentPage * itemsPerPage, filteredMembers.length)} OF {filteredMembers.length} ATHLETES REGISTERED
               </span>
@@ -1088,18 +1087,18 @@ export default function MembersPage() {
                 <button
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                  className="p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="p-2 rounded bg-zinc-950 border border-zinc-900 hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4 text-zinc-700" />
+                  <ChevronLeft className="w-4 h-4" />
                 </button>
 
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`w-9 h-9 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${currentPage === page
-                      ? "bg-red-500 border-none text-white shadow-md shadow-red-500/20"
-                      : "border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-750"
+                    className={`w-8 h-8 rounded text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${currentPage === page
+                      ? "bg-red-500 text-white"
+                      : "bg-zinc-950 border border-zinc-900 hover:bg-zinc-900 text-zinc-400"
                       }`}
                   >
                     {page}
@@ -1109,9 +1108,9 @@ export default function MembersPage() {
                 <button
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                  className="p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="p-2 rounded bg-zinc-950 border border-zinc-900 hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                 >
-                  <ChevronRight className="w-4 h-4 text-zinc-700" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -1416,13 +1415,12 @@ export default function MembersPage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5">EMAIL COORDINATES</label>
+                        <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5">EMAIL ADDRESS</label>
                         <input
                           type="email"
                           required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="e.g. name@gym.com"
                           className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-900 outline-none transition-all font-semibold"
                         />
                       </div>
@@ -1500,7 +1498,6 @@ export default function MembersPage() {
                           type="text"
                           value={occupation}
                           onChange={(e) => setOccupation(e.target.value)}
-                          placeholder="e.g. Engineer"
                           className="w-full bg-white border border-zinc-200 rounded-lg py-3 px-4 text-xs text-zinc-900 outline-none transition-all font-semibold"
                         />
                       </div>
@@ -1519,7 +1516,7 @@ export default function MembersPage() {
 
                     {/* Emergency Contact */}
                     <div className="space-y-1.5">
-                      <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5">EMERGENCY RESCUE CONTACT</label>
+                      <label className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold block pl-0.5">EMERGENCY CONTACT</label>
                       <input
                         type="text"
                         required
@@ -1732,7 +1729,7 @@ export default function MembersPage() {
                         onChange={(e) => setAssignTrainerId(e.target.value)}
                         className="w-full bg-white border border-zinc-200 rounded-lg py-2.5 px-4 text-xs text-zinc-900 font-bold outline-none cursor-pointer focus:border-red-500"
                       >
-                        <option value="">NO TRAINER ASSIGNED</option>
+                        <option value="">ALL TRAINER</option>
                         {trainers
                           .filter(t => t.status === "Active" && (t.first_name + " " + t.last_name).toLowerCase().trim() !== "individual trainer" && t.first_name.toLowerCase().trim() !== "individual")
                           .map(t => (

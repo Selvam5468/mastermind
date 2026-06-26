@@ -179,9 +179,9 @@ export default function CoachesSection({ coaches = [] }: CoachesSectionProps) {
           {displayCoaches.map((coach, idx) => (
             <CoachCard
               key={idx}
-              name={coach.name || coach.first_name + " " + coach.last_name}
-              role={coach.role || coach.specialization || "TRAINER"}
-              spec={coach.spec || "ELITE"}
+              name={coach.name || `${coach.first_name} ${coach.last_name}`}
+              role={coach.role || coach.specializations || "TRAINER"}
+              spec={coach.spec || coach.employment_type || "ELITE"}
               image={coach.image || coach.profile_picture || "https://images.unsplash.com/photo-1567013127542-490d757e51fc?q=80&w=600&auto=format&fit=crop"}
             />
           ))}

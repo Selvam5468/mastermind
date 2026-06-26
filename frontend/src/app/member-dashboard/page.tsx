@@ -319,7 +319,7 @@ export default function MemberDashboard() {
             <div className="text-center px-4">
               <span className="text-[10px] text-zinc-500 tracking-wider uppercase block">Dues Pending</span>
               <span className={`text-xl font-black block mt-1 ${outstandingBalance > 0 ? 'text-red-500' : 'text-emerald-400'}`}>
-                ${outstandingBalance.toFixed(2)}
+                ₹{outstandingBalance.toFixed(2)}
               </span>
               <span className="text-[9px] text-zinc-500 block font-sans">Total Balance</span>
             </div>
@@ -379,11 +379,11 @@ export default function MemberDashboard() {
                     <div className="grid grid-cols-2 gap-3 text-xs font-sans">
                       <div className="bg-zinc-900/20 border border-zinc-900 p-3 rounded-lg text-center">
                         <span className="text-[8px] text-zinc-500 block uppercase">Price</span>
-                        <span className="font-bold text-zinc-200">${parseFloat(activeMembership.custom_price || 0).toFixed(2)}</span>
+                        <span className="font-bold text-zinc-200">₹{parseFloat(activeMembership.custom_price || 0).toFixed(2)}</span>
                       </div>
                       <div className="bg-zinc-900/20 border border-zinc-900 p-3 rounded-lg text-center">
                         <span className="text-[8px] text-zinc-500 block uppercase">Admission Fees</span>
-                        <span className="font-bold text-zinc-200">${parseFloat(activeMembership.admission_fees || 0).toFixed(2)}</span>
+                        <span className="font-bold text-zinc-200">₹{parseFloat(activeMembership.admission_fees || 0).toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
@@ -614,7 +614,7 @@ export default function MemberDashboard() {
                       <span className="text-[10px] text-zinc-500 block font-mono">Invoice reference: #MUFI-INV-{due.id ? due.id.toString().padStart(4, '0') : ''}</span>
                     </div>
                     <div className="text-right">
-                      <span className="font-bold text-zinc-100 block font-mono">${parseFloat(due.amount_due).toFixed(2)}</span>
+                      <span className="font-bold text-zinc-100 block font-mono">₹{parseFloat(due.amount_due).toFixed(2)}</span>
                       <span className={`text-[8px] font-bold uppercase px-2 py-0.5 rounded-full inline-block mt-1 ${
                         due.status === "Paid"
                           ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"

@@ -738,24 +738,24 @@ export default function PrepareDietChartPage() {
       {/* Sliding Drawer & Popup Modal */}
       <AnimatePresence>
         {panelMode && (
-          <div className={`fixed inset-0 z-50 flex ${panelMode === "view" ? "items-center justify-center p-4 sm:p-6" : "justify-end"}`}>
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
             <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: panelMode === "view" ? 0.4 : 0.6 }}
               exit={{ opacity: 0 }}
               onClick={() => setPanelMode(null)}
-              className={`absolute inset-0 bg-black ${panelMode === "view" ? "backdrop-blur-sm" : ""}`}
+              className={`absolute inset-0 bg-black ${panelMode === "view" ? "backdrop-blur-sm" : "backdrop-blur-md"}`}
             />
 
             <motion.div
-              initial={panelMode === "view" ? { opacity: 0, scale: 0.95, y: 20 } : { x: "100%" }}
-              animate={panelMode === "view" ? { opacity: 1, scale: 1, y: 0 } : { x: 0 }}
-              exit={panelMode === "view" ? { opacity: 0, scale: 0.95, y: 20 } : { x: "100%" }}
-              transition={panelMode === "view" ? { duration: 0.2 } : { type: "spring", stiffness: 300, damping: 30 }}
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
               className={
                 panelMode === "view"
                   ? "w-full max-w-[900px] max-h-[95vh] bg-white rounded-2xl shadow-2xl relative z-10 flex flex-col overflow-hidden"
-                  : "w-full max-w-[540px] h-full bg-zinc-950 border-l border-zinc-900 relative z-10 flex flex-col shadow-[20px_0_50px_rgba(0,0,0,0.9)]"
+                  : "w-full max-w-[1200px] max-h-[95vh] bg-zinc-950 border border-zinc-900 rounded-2xl shadow-2xl relative z-10 flex flex-col overflow-hidden"
               }
             >
               
@@ -906,326 +906,183 @@ export default function PrepareDietChartPage() {
                 ) : (
                   
                   /* Interactive Form Builder */
-                  <form onSubmit={handleSubmit} className="space-y-6">
+                  <form onSubmit={handleSubmit} className="flex flex-col md:flex-row gap-6 h-full min-h-0">
                     
-                    {/* Basic details */}
-                    <div className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">PLAN / CHART NAME</label>
-                        <input
-                          type="text"
-                          required
-                          value={planName}
-                          onChange={(e) => setPlanName(e.target.value)}
-                          placeholder="e.g. Weight Loss Diet, Bulk Plan"
-                          className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {/* LEFT COLUMN: Plan Info & Food Adder */}
+                    <div className="w-full md:w-[35%] flex flex-col space-y-6 overflow-y-auto custom-scrollbar pr-2 pb-4 border-r border-zinc-900">
+                      
+                      {/* Basic details */}
+                      <div className="space-y-4">
                         <div className="space-y-1.5">
-                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TARGET BMI RANGE</label>
-                          <input
-                            type="text"
-                            value={bmiRange}
-                            onChange={(e) => setBmiRange(e.target.value)}
-                            placeholder="e.g. 18.5 - 24.9 (Normal)"
-                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
-                          />
+                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">PLAN / CHART NAME</label>
+                          <input type="text" required value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="e.g. Weight Loss Diet" className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]" />
                         </div>
-
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TARGET CALORIES</label>
-                          <input
-                            type="number"
-                            value={targetCalories}
-                            onChange={(e) => setTargetCalories(e.target.value)}
-                            placeholder="e.g. 2500"
-                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
-                          />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TARGET CALORIES</label>
+                            <input type="number" value={targetCalories} onChange={(e) => setTargetCalories(e.target.value)} placeholder="e.g. 2500" className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">TARGET BMI RANGE</label>
+                            <input type="text" value={bmiRange} onChange={(e) => setBmiRange(e.target.value)} placeholder="e.g. 18.5 - 24.9" className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]" />
+                          </div>
                         </div>
-
                         <div className="space-y-1.5">
                           <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">PLAN DESCRIPTION</label>
-                          <textarea
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="Outline rules..."
-                            rows={1}
-                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] resize-none"
-                          />
+                          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Outline rules..." rows={2} className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-200 outline-none transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] resize-none" />
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">CHART SCOPE</label>
-                          <select
-                            value={isTemplate ? "true" : "false"}
-                            onChange={(e) => setIsTemplate(e.target.value === "true")}
-                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
-                          >
-                            <option value="true">Standard Template</option>
-                            <option value="false">Customized Member copy</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">STATUS</label>
-                          <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value as any)}
-                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
-                          >
-                            <option value="Active">Active</option>
-                            <option value="Inactive">Inactive</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {!isTemplate && (
-                        <div className="space-y-1.5 bg-zinc-900/10 border border-zinc-900 p-4 rounded-xl">
-                          <label className="text-[9px] text-zinc-400 uppercase tracking-widest font-medium block pl-0.5">MAP TO ACTIVE GYM MEMBER</label>
-                          <select
-                            value={associatedMember}
-                            onChange={(e) => setAssociatedMember(e.target.value)}
-                            required={!isTemplate}
-                            className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/10 rounded-lg py-3 px-4 text-xs text-zinc-300 outline-none transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
-                          >
-                            <option value="">Select Member...</option>
-                            {members.map(m => (
-                              <option key={m.id} value={m.id}>
-                                {m.first_name} {m.last_name} ({m.member_code})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Meal Schedule Builder Grid */}
-                    <div className="border-t border-zinc-900 pt-4 space-y-4">
-                      <span className="text-[9px] text-red-500 tracking-[0.25em] font-black block uppercase pl-0.5">MEAL SCHEDULER BUILDER</span>
-
-                      {/* Adder Form */}
+                      {/* Adder Form (Food Catalog) */}
                       <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-4 space-y-4">
-                        <span className="text-[9px] text-zinc-500 tracking-wider uppercase block">Add food item to plan</span>
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 relative z-40">
-                          <div className="sm:col-span-10 relative">
-                            <div 
-                              className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg cursor-pointer text-zinc-300 flex justify-between items-center h-full"
-                              onClick={() => setIsFoodDropdownOpen(!isFoodDropdownOpen)}
-                            >
+                        <span className="text-[9px] text-red-500 tracking-[0.25em] font-black block uppercase">FOOD ADDER</span>
+                        <div className="space-y-3 relative z-40">
+                          <div className="relative">
+                            <div className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg cursor-pointer text-zinc-300 flex justify-between items-center h-full" onClick={() => setIsFoodDropdownOpen(!isFoodDropdownOpen)}>
                               <span className="truncate pr-2">{addFoodId ? foods.find(f => f.id.toString() === addFoodId)?.name : "Select Food Item..."}</span>
                               <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" />
                             </div>
-                            
                             {isFoodDropdownOpen && (
                               <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl flex flex-col overflow-hidden">
                                 <div className="p-2 border-b border-zinc-800">
-                                  <input 
-                                    type="text" 
-                                    placeholder="Search food..." 
-                                    value={foodSearch} 
-                                    onChange={e => setFoodSearch(e.target.value)} 
-                                    className="w-full bg-zinc-900 border border-zinc-700 text-xs px-2 py-1.5 rounded outline-none text-zinc-300"
-                                    onClick={e => e.stopPropagation()}
-                                  />
+                                  <input type="text" placeholder="Search food..." value={foodSearch} onChange={e => setFoodSearch(e.target.value)} className="w-full bg-zinc-900 border border-zinc-700 text-xs px-2 py-1.5 rounded outline-none text-zinc-300" onClick={e => e.stopPropagation()} />
                                 </div>
                                 <div className="overflow-y-auto max-h-48 custom-scrollbar">
-                                  {foods.filter(f => {
-                                    if (foodSearch && !f.name.toLowerCase().includes(foodSearch.toLowerCase())) return false;
-                                    return true;
-                                  }).map(f => (
-                                    <div 
-                                      key={f.id} 
-                                      className="px-3 py-2 text-xs text-zinc-300 hover:bg-amber-500 hover:text-white cursor-pointer"
-                                      onClick={() => {
-                                        setAddFoodId(f.id.toString());
-                                        setIsFoodDropdownOpen(false);
-                                        setFoodSearch("");
-                                      }}
-                                    >
-                                      {f.name} ({parseFloat(f.serving_quantity)} {f.unit_type})
+                                  {foods.filter(f => (!foodSearch || f.name.toLowerCase().includes(foodSearch.toLowerCase()))).map(f => (
+                                    <div key={f.id} className="px-3 py-2 text-xs text-zinc-300 hover:bg-amber-500 hover:text-white cursor-pointer" onClick={() => { setAddFoodId(f.id.toString()); setIsFoodDropdownOpen(false); setFoodSearch(""); }}>
+                                      <div className="font-bold">{f.name}</div>
+                                      <div className="text-[9px] text-zinc-400 opacity-80">{parseFloat(f.serving_quantity)} {f.unit_type} | {f.calories} kcal | {f.protein}g P</div>
                                     </div>
                                   ))}
-                                  {foods.filter(f => {
-                                    if (foodSearch && !f.name.toLowerCase().includes(foodSearch.toLowerCase())) return false;
-                                    return true;
-                                  }).length === 0 && (
-                                    <div className="px-3 py-2 text-xs text-zinc-500">No foods found.</div>
-                                  )}
                                 </div>
                               </div>
                             )}
                           </div>
-
-                          <input
-                            type="number"
-                            min="0.1"
-                            step="0.1"
-                            value={addQuantity}
-                            onChange={(e) => setAddQuantity(e.target.value)}
-                            placeholder="Quantity"
-                            className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg outline-none text-zinc-300"
-                          />
+                          <input type="number" min="0.1" step="0.1" value={addQuantity} onChange={(e) => setAddQuantity(e.target.value)} placeholder="Quantity" className="w-full bg-zinc-950 border border-zinc-800 text-xs px-3 py-2.5 rounded-lg outline-none text-zinc-300" />
                         </div>
-
-                        <div className="space-y-3">
+                        
+                        <div className="space-y-2">
                           <span className="text-[9px] text-zinc-500 tracking-wider uppercase block">Select Days</span>
-                          <div className="flex flex-wrap gap-3">
+                          <div className="flex flex-wrap gap-2">
                             {["All Days", "Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => (
-                              <label key={day} className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={day === "All Days" ? selectedDays.length === 7 : selectedDays.includes(day)}
-                                  onChange={(e) => {
-                                    if (day === "All Days") {
-                                      if (e.target.checked) {
-                                        setSelectedDays(["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"]);
-                                      } else {
-                                        setSelectedDays([]);
-                                      }
-                                    } else {
-                                      if (e.target.checked) {
-                                        setSelectedDays(prev => [...prev, day]);
-                                      } else {
-                                        setSelectedDays(prev => prev.filter(d => d !== day));
-                                      }
-                                    }
-                                  }}
-                                  className="accent-amber-500 w-3.5 h-3.5"
-                                />
+                              <label key={day} className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
+                                <input type="checkbox" checked={day === "All Days" ? selectedDays.length === 7 : selectedDays.includes(day)} onChange={(e) => {
+                                  if (day === "All Days") setSelectedDays(e.target.checked ? ["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"] : []);
+                                  else setSelectedDays(prev => e.target.checked ? [...prev, day] : prev.filter(d => d !== day));
+                                }} className="accent-amber-500 w-3 h-3" />
                                 {day}
                               </label>
                             ))}
                           </div>
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <span className="text-[9px] text-zinc-500 tracking-wider uppercase block">Select Sessions</span>
-                          <div className="flex flex-wrap gap-3">
+                          <div className="flex flex-wrap gap-2">
                             {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map(session => (
-                              <label key={session} className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={selectedSessions.includes(session)}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setSelectedSessions(prev => [...prev, session]);
-                                    } else {
-                                      setSelectedSessions(prev => prev.filter(s => s !== session));
-                                    }
-                                  }}
-                                  className="accent-amber-500 w-3.5 h-3.5"
-                                />
+                              <label key={session} className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
+                                <input type="checkbox" checked={selectedSessions.includes(session)} onChange={(e) => {
+                                  setSelectedSessions(prev => e.target.checked ? [...prev, session] : prev.filter(s => s !== session));
+                                }} className="accent-amber-500 w-3 h-3" />
                                 {session}
                               </label>
                             ))}
                           </div>
                         </div>
 
-                        <div className="flex">
-                          <button
-                            type="button"
-                            onClick={handleAddFoodToBuilder}
-                            className="w-full bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-xs px-5 py-2.5 rounded-lg uppercase tracking-wider cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all"
-                          >
-                            ADD ITEM
-                          </button>
-                        </div>
+                        <button type="button" onClick={handleAddFoodToBuilder} className="w-full bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black font-bold text-xs px-5 py-2.5 rounded-lg uppercase tracking-wider cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all mt-2">
+                          ADD TO CHART
+                        </button>
                       </div>
 
-                      {/* Display added foods in a Grid Table */}
-                      <div className="mt-6 overflow-x-auto bg-zinc-950 border border-zinc-900 rounded-xl">
-                        <table className="w-full text-center text-xs">
+                    </div>
+
+                    {/* RIGHT COLUMN: Meal Schedule Builder Grid */}
+                    <div className="w-full md:w-[65%] flex flex-col space-y-4 overflow-y-auto custom-scrollbar pb-4 pl-2">
+                      <span className="text-[9px] text-red-500 tracking-[0.25em] font-black block uppercase">WEEKLY SCHEDULER</span>
+                      
+                      <div className="overflow-x-auto bg-zinc-950 border border-zinc-900 rounded-xl">
+                        <table className="w-full text-center text-xs min-w-[700px]">
                           <thead>
-                            <tr className="bg-zinc-900/50 text-zinc-500 text-[10px] uppercase tracking-widest font-bold">
-                              <th className="border-b border-r border-zinc-900 p-3 w-[15%]">Day</th>
-                              <th className="border-b border-r border-zinc-900 p-3 w-[21%]">Breakfast</th>
-                              <th className="border-b border-r border-zinc-900 p-3 w-[21%]">Lunch</th>
-                              <th className="border-b border-r border-zinc-900 p-3 w-[21%]">Evening Snack</th>
-                              <th className="border-b border-zinc-900 p-3 w-[21%]">Dinner</th>
+                            <tr className="bg-zinc-900/50 text-zinc-500 text-[9px] uppercase tracking-widest font-bold">
+                              <th className="border-b border-r border-zinc-900 p-2 w-[8%]">Day</th>
+                              <th className="border-b border-r border-zinc-900 p-2 w-[16%]">Breakfast</th>
+                              <th className="border-b border-r border-zinc-900 p-2 w-[16%]">Lunch</th>
+                              <th className="border-b border-r border-zinc-900 p-2 w-[16%]">Snack</th>
+                              <th className="border-b border-r border-zinc-900 p-2 w-[16%]">Dinner</th>
+                              <th className="border-b border-zinc-900 p-2 w-[28%] bg-zinc-900/30">Summary (Kcal)</th>
                             </tr>
                           </thead>
                           <tbody>
                             {["Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => {
                               const dayItems = builderItems.filter(i => i.day_of_week === day || i.day_of_week === "All Days");
-                              if (dayItems.length === 0) return null;
+                              
+                              // Calculate calories for this day
+                              let assigned = 0;
+                              dayItems.forEach(i => {
+                                const food = foods.find(f => f.id === i.food_item);
+                                if (food) {
+                                  assigned += Math.round(food.calories * (parseFloat(i.quantity) || 0));
+                                }
+                              });
+                              const target = parseFloat(targetCalories) || 0;
+                              const pending = Math.max(0, target - assigned);
 
                               return (
                                 <tr key={day} className="border-b border-zinc-900/50 last:border-0 text-zinc-300">
-                                  <td className="border-r border-zinc-900 p-3 font-bold uppercase text-amber-500">{day}</td>
+                                  <td className="border-r border-zinc-900 p-2 font-bold uppercase text-amber-500">{day}</td>
                                   
-                                  {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map((meal, mIdx) => (
-                                    <td key={meal} className={`p-3 ${mIdx < 3 ? 'border-r border-zinc-900' : ''}`}>
-                                      <div className="flex flex-col gap-2">
+                                  {["Breakfast", "Lunch", "Evening Snack", "Dinner"].map((meal) => (
+                                    <td key={meal} className="border-r border-zinc-900 p-2 align-top">
+                                      <div className="flex flex-col gap-1.5">
                                         {dayItems.filter(i => i.meal_type === meal).map((i, idx) => {
                                           const food = foods.find(f => f.id === i.food_item);
                                           const indexInBuilder = builderItems.findIndex(bi => bi === i);
                                           return (
-                                            <div key={idx} className="bg-zinc-900/40 p-2 rounded relative group text-left">
-                                              <span className="font-bold block text-[10px] text-zinc-200">{i.food_name || food?.name}</span>
-                                              <span className="text-[9px] text-zinc-500 block">
-                                                Qty: {i.quantity} x {i.food_serving_quantity || food?.serving_quantity} {i.food_unit_type || food?.unit_type}
+                                            <div key={idx} className="bg-zinc-900/40 p-1.5 rounded relative group text-left">
+                                              <span className="font-bold block text-[9px] text-zinc-200 leading-tight">{i.food_name || food?.name}</span>
+                                              <span className="text-[8px] text-zinc-500 block leading-tight mt-0.5">
+                                                {i.quantity} x {i.food_serving_quantity || food?.serving_quantity} {i.food_unit_type || food?.unit_type}
                                               </span>
-                                              <button
-                                                type="button"
-                                                onClick={() => handleRemoveFoodFromBuilder(indexInBuilder)}
-                                                className="absolute top-1 right-1 text-red-500/50 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                              >
-                                                <X className="w-3 h-3" />
-                                              </button>
+                                              <button type="button" onClick={() => handleRemoveFoodFromBuilder(indexInBuilder)} className="absolute top-1 right-1 text-red-500/50 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><X className="w-3 h-3" /></button>
                                             </div>
                                           );
                                         })}
-                                        {dayItems.filter(i => i.meal_type === meal).length === 0 && (
-                                          <span className="text-zinc-700">-</span>
-                                        )}
+                                        {dayItems.filter(i => i.meal_type === meal).length === 0 && <span className="text-zinc-700 text-[10px]">-</span>}
                                       </div>
                                     </td>
                                   ))}
+                                  
+                                  {/* Summary Column for the day */}
+                                  <td className="p-2 bg-zinc-900/10 align-middle">
+                                    <div className="grid grid-cols-3 gap-1 text-[8px] uppercase tracking-wider font-bold">
+                                      <div className="flex flex-col">
+                                        <span className="text-zinc-500">Target</span>
+                                        <span className="text-zinc-200 text-[10px] font-mono">{target}</span>
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-zinc-500">Assigned</span>
+                                        <span className="text-amber-500 text-[10px] font-mono">{assigned}</span>
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-zinc-500">Pending</span>
+                                        <span className={`${pending > 0 ? 'text-red-400' : 'text-emerald-400'} text-[10px] font-mono`}>{pending}</span>
+                                      </div>
+                                    </div>
+                                  </td>
                                 </tr>
                               );
                             })}
                           </tbody>
                         </table>
                       </div>
-                    </div>
 
-                    {/* Live Recalculating Macros Tracker */}
-                    <div className="bg-zinc-900/40 border border-zinc-900 p-4 rounded-xl mt-6 space-y-3">
-                      <div className="flex items-center gap-2 text-amber-500">
-                        <Info className="w-4 h-4" />
-                        <span className="text-[9px] text-zinc-300 font-black tracking-widest uppercase">LIVE DAILY COUNTER PREVIEW</span>
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-2 text-center">
-                        <div className="bg-zinc-950 p-2.5 rounded border border-zinc-900">
-                          <span className="text-[7px] text-zinc-500 block uppercase">CALORIES</span>
-                          <span className="text-xs font-mono font-bold text-amber-500 block mt-0.5">{currentTotals.calories} kcal</span>
-                        </div>
-                        <div className="bg-zinc-950 p-2.5 rounded border border-zinc-900">
-                          <span className="text-[7px] text-zinc-500 block uppercase">PROTEIN</span>
-                          <span className="text-xs font-mono font-bold text-zinc-200 block mt-0.5">{currentTotals.protein}g</span>
-                        </div>
-                        <div className="bg-zinc-950 p-2.5 rounded border border-zinc-900">
-                          <span className="text-[7px] text-zinc-500 block uppercase">CARBS</span>
-                          <span className="text-xs font-mono font-bold text-zinc-200 block mt-0.5">{currentTotals.carbs}g</span>
-                        </div>
-                        <div className="bg-zinc-950 p-2.5 rounded border border-zinc-900">
-                          <span className="text-[7px] text-zinc-500 block uppercase">FAT</span>
-                          <span className="text-xs font-mono font-bold text-zinc-200 block mt-0.5">{currentTotals.fat}g</span>
-                        </div>
+                      <div className="mt-auto pt-6">
+                        <button type="submit" className="w-full relative overflow-hidden bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black rounded-lg py-3.5 px-4 font-bold text-xs uppercase tracking-widest transition-all duration-300 shadow-[0_0_15px_rgba(245,158,11,0.25)] cursor-pointer">
+                          COMMIT DIET CHART CONFIG
+                        </button>
                       </div>
                     </div>
-
-                    <button
-                      type="submit"
-                      className="w-full relative overflow-hidden bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black rounded-lg py-3.5 px-4 font-bold text-xs uppercase tracking-widest transition-all duration-300 shadow-[0_0_15px_rgba(245,158,11,0.25)] cursor-pointer mt-8"
-                    >
-                      COMMIT DIET CHART CONFIG
-                    </button>
                   </form>
                 )}
 

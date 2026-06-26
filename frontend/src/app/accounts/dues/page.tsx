@@ -210,12 +210,12 @@ export default function FinancialDuesPage() {
 
   // Filter list by name, code, dates, and specifically check if partially paid
   const filteredDues = dues.filter(d => {
-    // Specifically show ONLY partially paid dues (Paid some amount but not all)
+    // Specifically show ANY pending dues (where paid amount is less than total due)
     const paid = parseFloat(d.amount_paid) || 0;
     const due = parseFloat(d.amount_due) || 0;
-    const isPartiallyPaid = paid > 0 && paid < due;
+    const isPending = paid < due;
 
-    if (!isPartiallyPaid) return false;
+    if (!isPending) return false;
 
     // Search Query filter
     const query = searchQuery.toLowerCase();
@@ -306,7 +306,7 @@ export default function FinancialDuesPage() {
               <AlertCircle className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">PARTIALLY PAID CONTRACTS</span>
+              <span className="text-[9px] text-zinc-500 tracking-widest block uppercase font-bold">PENDING CONTRACTS</span>
               <h3 className="text-xl font-black text-white font-mono block mt-0.5 uppercase">
                 {filteredDues.length} ACTIVE
               </h3>
@@ -384,7 +384,7 @@ export default function FinancialDuesPage() {
               {filteredDues.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-8 text-center text-zinc-600 uppercase tracking-widest font-medium text-[10px]">
-                    No partially paid memberships found matching parameters.
+                    No pending dues found matching parameters.
                   </td>
                 </tr>
               ) : (
