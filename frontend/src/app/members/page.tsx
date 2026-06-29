@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   Plus, Search, Edit2, Eye, Trash2, X, Dumbbell,
@@ -36,6 +37,122 @@ interface Member {
   created_at: string;
 }
 
+const ActionDropdown = ({ 
+  m, 
+  handleOpenEdit, 
+  handleOpenAssign, 
+  handleCancelMembership, 
+  handleDelete, 
+  setSelectedMember, 
+  setPanelMode, 
+  memberships, 
+  ptAssignments,
+  isOpen,
+  onToggle
+}: any) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ top: 0, left: 0, upward: false });
+
+  const updatePosition = () => {
+    if (isOpen && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      const windowHeight = window.innerHeight;
+      const spaceBelow = windowHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      
+      const menuHeight = 220; // Estimated height of the menu
+      const upward = spaceBelow < menuHeight && spaceAbove > spaceBelow;
+      
+      setPosition({
+        top: upward ? rect.top : rect.bottom,
+        left: rect.right,
+        upward
+      });
+    }
+  };
+
+  useEffect(() => {
+    updatePosition();
+    if (isOpen) {
+      window.addEventListener('scroll', updatePosition, true);
+      window.addEventListener('resize', updatePosition);
+    }
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        menuRef.current && 
+        !menuRef.current.contains(e.target as Node) && 
+        buttonRef.current && 
+        !buttonRef.current.contains(e.target as Node)
+      ) {
+        if (isOpen) onToggle();
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen, onToggle]);
+
+  return (
+    <>
+      <button 
+        ref={buttonRef} 
+        onClick={(e) => { e.stopPropagation(); onToggle(); }} 
+        className={`flex items-center justify-center w-8 h-8 rounded transition-all ${isOpen ? 'bg-zinc-800 border-zinc-700 text-zinc-300' : 'bg-zinc-900 border-zinc-800 hover:border-zinc-700 text-zinc-400'}`}
+      >
+        <ChevronRight className="w-4 h-4 rotate-90" />
+      </button>
+      
+      {isOpen && typeof window !== 'undefined' && createPortal(
+        <div 
+          ref={menuRef} 
+          className="fixed w-52 bg-zinc-950 border border-zinc-800 rounded-lg shadow-2xl z-[9999] flex flex-col overflow-hidden" 
+          style={{ 
+            top: position.upward ? 'auto' : position.top + 4, 
+            bottom: position.upward ? window.innerHeight - position.top + 4 : 'auto',
+            left: position.left - 208, 
+          }}
+        >
+          <button onClick={() => { window.print(); onToggle(); }} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+            <Eye className="w-3.5 h-3.5" /> View / Print
+          </button>
+          <button onClick={() => { handleOpenEdit(m); onToggle(); }} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+            <Edit2 className="w-3.5 h-3.5" /> Edit Profile
+          </button>
+          {!memberships.some((ms: any) => ms.member === m.id && ms.status !== "Cancelled") ? (
+            <button onClick={() => { handleOpenAssign(m); onToggle(); }} className="text-left px-4 py-2.5 text-[10px] text-amber-500 hover:bg-amber-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+              <Award className="w-3.5 h-3.5" /> Assign Package
+            </button>
+          ) : (
+            <button onClick={() => { handleCancelMembership(m.id); onToggle(); }} className="text-left px-4 py-2.5 text-[10px] text-red-500 hover:bg-red-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+              <X className="w-3.5 h-3.5" /> Cancel Package
+            </button>
+          )}
+          {!ptAssignments.some((pta: any) => pta.member === m.id && pta.status !== "Cancelled" && pta.status !== "Expired") ? (
+            <button onClick={() => { setSelectedMember(m); setPanelMode("assign_pt"); onToggle(); }} className="text-left px-4 py-2.5 text-[10px] text-emerald-400 hover:bg-emerald-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
+              <Dumbbell className="w-3.5 h-3.5" /> Assign PT
+            </button>
+          ) : (
+            <div className="text-left px-4 py-2.5 text-[9px] text-zinc-600 uppercase font-bold tracking-widest border-b border-zinc-900 bg-zinc-950/50 flex items-center gap-2 cursor-not-allowed">
+              <Dumbbell className="w-3 h-3" /> PT Assigned
+            </div>
+          )}
+          <button onClick={() => { handleDelete(m.id); onToggle(); }} className="text-left px-4 py-2.5 text-[10px] text-zinc-500 hover:text-red-500 hover:bg-red-500/10 uppercase font-bold tracking-widest flex items-center gap-2">
+            <Trash2 className="w-3.5 h-3.5" /> Purge Member
+          </button>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+};
+
 export default function MembersPage() {
   const router = useRouter();
   const [members, setMembers] = useState<Member[]>([]);
@@ -45,6 +162,7 @@ export default function MembersPage() {
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [forbidden, setForbidden] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -1027,48 +1145,20 @@ export default function MembersPage() {
                             {m.status}
                           </span>
                         </td>
-                        <td className="py-4.5 px-6 text-center pr-6 flex items-center justify-center" style={{ overflow: 'visible' }}>
-
-                          {/* ACTION DROPDOWN */}
-                          <div className="relative group" style={{ overflow: 'visible' }}>
-                            <button className="flex items-center justify-center w-8 h-8 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-400 rounded transition-all">
-                              <ChevronRight className="w-4 h-4 rotate-90" />
-                            </button>
-                            <div className="absolute right-0 top-full mt-1 w-52 bg-zinc-950 border border-zinc-800 rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-[999] flex flex-col" style={{ overflow: 'visible' }}>
-
-                              <button onClick={() => window.print()} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
-                                <Eye className="w-3.5 h-3.5" /> View / Print
-                              </button>
-
-                              <button onClick={() => handleOpenEdit(m)} className="text-left px-4 py-2.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-white uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
-                                <Edit2 className="w-3.5 h-3.5" /> Edit Profile
-                              </button>
-
-                              {!memberships.some(ms => ms.member === m.id && ms.status !== "Cancelled") ? (
-                                <button onClick={() => handleOpenAssign(m)} className="text-left px-4 py-2.5 text-[10px] text-amber-500 hover:bg-amber-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
-                                  <Award className="w-3.5 h-3.5" /> Assign Package
-                                </button>
-                              ) : (
-                                <button onClick={() => handleCancelMembership(m.id)} className="text-left px-4 py-2.5 text-[10px] text-red-500 hover:bg-red-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
-                                  <X className="w-3.5 h-3.5" /> Cancel Package
-                                </button>
-                              )}
-
-                              {!ptAssignments.some(pta => pta.member === m.id && pta.status !== "Cancelled" && pta.status !== "Expired") ? (
-                                <button onClick={() => { setSelectedMember(m); setPanelMode("assign_pt"); }} className="text-left px-4 py-2.5 text-[10px] text-emerald-400 hover:bg-emerald-500/10 uppercase font-bold tracking-widest border-b border-zinc-900 flex items-center gap-2">
-                                  <Dumbbell className="w-3.5 h-3.5" /> Assign PT
-                                </button>
-                              ) : (
-                                <div className="text-left px-4 py-2.5 text-[9px] text-zinc-600 uppercase font-bold tracking-widest border-b border-zinc-900 bg-zinc-950/50 flex items-center gap-2 cursor-not-allowed">
-                                  <Dumbbell className="w-3 h-3" /> PT Assigned
-                                </div>
-                              )}
-
-                              <button onClick={() => handleDelete(m.id)} className="text-left px-4 py-2.5 text-[10px] text-zinc-500 hover:text-red-500 hover:bg-red-500/10 uppercase font-bold tracking-widest flex items-center gap-2">
-                                <Trash2 className="w-3.5 h-3.5" /> Purge Member
-                              </button>
-                            </div>
-                          </div>
+                        <td className="py-4.5 px-6 text-center pr-6 align-middle">
+                          <ActionDropdown 
+                            m={m}
+                            handleOpenEdit={handleOpenEdit}
+                            handleOpenAssign={handleOpenAssign}
+                            handleCancelMembership={handleCancelMembership}
+                            handleDelete={handleDelete}
+                            setSelectedMember={setSelectedMember}
+                            setPanelMode={setPanelMode}
+                            memberships={memberships}
+                            ptAssignments={ptAssignments}
+                            isOpen={openDropdownId === m.id}
+                            onToggle={() => setOpenDropdownId(openDropdownId === m.id ? null : m.id)}
+                          />
                         </td>
                       </tr>
                     );

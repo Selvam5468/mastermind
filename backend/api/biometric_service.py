@@ -262,6 +262,8 @@ def process_biometric_punch(employee_no, time_str):
     # 1. Check Member
     member = fuzzy_match(Member, employee_no)
     if member:
+        if getattr(member, 'status', 'Active') != 'Active':
+            return False, f"Punch blocked: Member {member.first_name} is Inactive."
         try:
             attendance, created = MemberAttendance.objects.get_or_create(
                 member=member,
@@ -276,10 +278,16 @@ def process_biometric_punch(employee_no, time_str):
                 # Update check_out if it's currently null
                 if not attendance.check_out:
                     if time_val > attendance.check_in:
-                        attendance.check_out = time_val
-                        attendance.biometric_log = (attendance.biometric_log or "") + f" | Out at {time_val}"
-                        attendance.save()
-                        return True, f"Updated check-out for Member {member.first_name} {member.last_name}"
+                        from datetime import datetime
+                        dummy = datetime.today()
+                        t1 = datetime.combine(dummy, attendance.check_in)
+                        t2 = datetime.combine(dummy, time_val)
+                        if (t2 - t1).total_seconds() >= 1800:
+                            attendance.check_out = time_val
+                            attendance.biometric_log = (attendance.biometric_log or "") + f" | Out at {time_val}"
+                            attendance.save()
+                            return True, f"Updated check-out for Member {member.first_name} {member.last_name}"
+                        return False, "Punch ignored (less than 30 mins since check-in)"
                     return False, "Duplicate check-in punch ignored"
                 return False, "Member already checked in and checked out today"
             return True, f"Registered check-in for Member {member.first_name} {member.last_name}"
@@ -290,6 +298,8 @@ def process_biometric_punch(employee_no, time_str):
     # 2. Check Trainer
     trainer = fuzzy_match(Trainer, employee_no)
     if trainer:
+        if getattr(trainer, 'status', 'Active') != 'Active':
+            return False, f"Punch blocked: Trainer {trainer.first_name} is Inactive."
         try:
             attendance, created = TrainerAttendance.objects.get_or_create(
                 trainer=trainer,
@@ -303,15 +313,21 @@ def process_biometric_punch(employee_no, time_str):
             if not created:
                 if not attendance.check_out:
                     if time_val > attendance.check_in:
-                        attendance.check_out = time_val
-                        # Calculate working hours
-                        h1, m1 = attendance.check_in.hour, attendance.check_in.minute
-                        h2, m2 = time_val.hour, time_val.minute
-                        working_hours = round((h2 * 60 + m2 - (h1 * 60 + m1)) / 60.0, 2)
-                        attendance.working_hours = working_hours
-                        attendance.biometric_log = (attendance.biometric_log or "") + f" | Out at {time_val}"
-                        attendance.save()
-                        return True, f"Updated check-out for Trainer {trainer.first_name} {trainer.last_name}"
+                        from datetime import datetime
+                        dummy = datetime.today()
+                        t1 = datetime.combine(dummy, attendance.check_in)
+                        t2 = datetime.combine(dummy, time_val)
+                        if (t2 - t1).total_seconds() >= 1800:
+                            attendance.check_out = time_val
+                            # Calculate working hours
+                            h1, m1 = attendance.check_in.hour, attendance.check_in.minute
+                            h2, m2 = time_val.hour, time_val.minute
+                            working_hours = round((h2 * 60 + m2 - (h1 * 60 + m1)) / 60.0, 2)
+                            attendance.working_hours = working_hours
+                            attendance.biometric_log = (attendance.biometric_log or "") + f" | Out at {time_val}"
+                            attendance.save()
+                            return True, f"Updated check-out for Trainer {trainer.first_name} {trainer.last_name}"
+                        return False, "Punch ignored (less than 30 mins since check-in)"
                     return False, "Duplicate check-in punch ignored"
                 return False, "Trainer already checked in and checked out today"
             return True, f"Registered check-in for Trainer {trainer.first_name} {trainer.last_name}"
@@ -322,6 +338,8 @@ def process_biometric_punch(employee_no, time_str):
     # 3. Check Staff
     user = fuzzy_match(User, employee_no)
     if user:
+        if getattr(user, 'status', 'Active') != 'Active':
+            return False, f"Punch blocked: Staff {user.first_name} is Inactive."
         try:
             attendance, created = StaffAttendance.objects.get_or_create(
                 user=user,
@@ -335,15 +353,21 @@ def process_biometric_punch(employee_no, time_str):
             if not created:
                 if not attendance.check_out:
                     if time_val > attendance.check_in:
-                        attendance.check_out = time_val
-                        # Calculate working hours
-                        h1, m1 = attendance.check_in.hour, attendance.check_in.minute
-                        h2, m2 = time_val.hour, time_val.minute
-                        working_hours = round((h2 * 60 + m2 - (h1 * 60 + m1)) / 60.0, 2)
-                        attendance.working_hours = working_hours
-                        attendance.biometric_log = (attendance.biometric_log or "") + f" | Out at {time_val}"
-                        attendance.save()
-                        return True, f"Updated check-out for Staff {user.first_name} {user.last_name}"
+                        from datetime import datetime
+                        dummy = datetime.today()
+                        t1 = datetime.combine(dummy, attendance.check_in)
+                        t2 = datetime.combine(dummy, time_val)
+                        if (t2 - t1).total_seconds() >= 1800:
+                            attendance.check_out = time_val
+                            # Calculate working hours
+                            h1, m1 = attendance.check_in.hour, attendance.check_in.minute
+                            h2, m2 = time_val.hour, time_val.minute
+                            working_hours = round((h2 * 60 + m2 - (h1 * 60 + m1)) / 60.0, 2)
+                            attendance.working_hours = working_hours
+                            attendance.biometric_log = (attendance.biometric_log or "") + f" | Out at {time_val}"
+                            attendance.save()
+                            return True, f"Updated check-out for Staff {user.first_name} {user.last_name}"
+                        return False, "Punch ignored (less than 30 mins since check-in)"
                     return False, "Duplicate check-in punch ignored"
                 return False, "Staff User already checked in and checked out today"
             return True, f"Registered check-in for Staff {user.first_name} {user.last_name}"

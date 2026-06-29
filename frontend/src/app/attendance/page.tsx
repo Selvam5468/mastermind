@@ -173,14 +173,6 @@ export default function AttendanceDashboard() {
             </h1>
           </div>
 
-          <button
-            onClick={handleTriggerSync}
-            disabled={syncing}
-            className="flex items-center justify-center gap-2 bg-red-500 hover:bg-red-650 text-white font-bold text-xs uppercase tracking-widest rounded-lg px-5 py-3.5 transition-all duration-300 shadow-[0_4px_12px_rgba(225,29,72,0.2)] disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
-            <span>{syncing ? "SYNCING..." : "SYNC BIOMETRIC MACHINE"}</span>
-          </button>
         </div>
 
         {/* Real-time counters layout grid */}
