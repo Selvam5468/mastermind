@@ -92,7 +92,30 @@ export default function AttendanceDashboard() {
       const logsRes = await fetch(`http://127.0.0.1:8000/api/biometric-raw-logs/?date=${todayStr}`);
       if (logsRes.ok) {
         const logsData = await logsRes.json();
-        setPresentLogs(logsData);
+        
+        // Check for new check-ins to show browser notification
+        setPresentLogs(prevLogs => {
+          if (prevLogs.length > 0 && logsData.length > prevLogs.length) {
+            // Find new logs (assuming logs are appended or just taking the ones not in prevLogs by id)
+            const prevIds = new Set(prevLogs.map(l => l.id));
+            const newLogs = logsData.filter((l: any) => !prevIds.has(l.id));
+            
+            newLogs.forEach((newLog: any) => {
+              if ("Notification" in window && Notification.permission === "granted") {
+                const isExpired = newLog.role === 'Member' && newLog.days_to_go !== null && newLog.days_to_go < 0;
+                const statusText = isExpired ? '(INACTIVE/EXPIRED)' : '(ACTIVE)';
+                const title = `New Check-In: ${newLog.name}`;
+                const body = `${newLog.role} ${newLog.role === 'Member' ? statusText : ''}\nTime: ${newLog.check_in || 'Just now'}`;
+                
+                new Notification(title, {
+                  body,
+                  icon: newLog.photo || '/favicon.ico',
+                });
+              }
+            });
+          }
+          return logsData;
+        });
       }
     } catch (e) {
       console.warn("Backend offline, utilizing mock dashboard statistics.");
@@ -111,6 +134,11 @@ export default function AttendanceDashboard() {
   };
 
   useEffect(() => {
+    // Request notification permission
+    if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+      Notification.requestPermission();
+    }
+    
     fetchData();
     const interval = setInterval(() => {
       fetchData();
@@ -156,7 +184,7 @@ export default function AttendanceDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#EEF2F7] auth-theme text-[#0F172A] font-sans flex flex-col relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#EEF2F7] auth-theme text-[#0F172A] font-sans flex flex-col relative overflow-x-hidden selection:bg-red-500/30">
       <Navbar />
 
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 z-10 flex flex-col justify-start">
@@ -175,143 +203,34 @@ export default function AttendanceDashboard() {
 
         </div>
 
-        {/* Real-time counters layout grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {/* Interactive Layout Grid: Present Today & Real-time feed */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 mb-8">
           
-          {/* Card A: Present Today */}
-          <div className="glassmorphism rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between h-[150px]">
-            <div className="flex justify-between items-start">
-              <div>
-                <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">PRESENT TODAY</span>
-                <span className="text-4xl font-black text-[#0F172A] mt-2 block leading-none">
-                  {memberCount + trainerCount + staffCount}
-                </span>
-              </div>
-              <div className="p-3 bg-red-50 rounded-xl">
-                <UserCheck className="w-5 h-5 text-red-500" />
-              </div>
-            </div>
-            <div className="text-[9px] text-[#64748B] tracking-wide uppercase font-bold flex gap-2">
-              <span className="text-red-500">{memberCount} Members</span> • <span>{trainerCount} Trainers</span> • <span>{staffCount} Staff</span>
-            </div>
-          </div>
-
-          {/* Card B: Late Arrivals */}
-          <div className="glassmorphism rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between h-[150px]">
-            <div className="flex justify-between items-start">
-              <div>
-                <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">LATE ARRIVALS</span>
-                <span className="text-4xl font-black text-amber-600 mt-2 block leading-none">
-                  {lateCount}
-                </span>
-              </div>
-              <div className="p-3 bg-amber-50 rounded-xl">
-                <Clock className="w-5 h-5 text-amber-500" />
-              </div>
-            </div>
-            <div className="text-[9px] text-amber-600 tracking-wide uppercase font-bold">
-              VERIFIED TARDY LOGS TODAY
-            </div>
-          </div>
-
-          {/* Card C: Pending Corrections */}
-          <div className="glassmorphism rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between h-[150px] cursor-pointer hover:border-red-500/30 transition-all duration-300" onClick={() => router.push("/attendance/corrections")}>
-            <div className="flex justify-between items-start">
-              <div>
-                <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">PENDING CORRECTIONS</span>
-                <span className="text-4xl font-black text-red-500 mt-2 block leading-none">
-                  {pendingCorrections}
-                </span>
-              </div>
-              <div className="p-3 bg-red-50 rounded-xl">
-                <ClipboardCheck className="w-5 h-5 text-red-500" />
-              </div>
-            </div>
-            <div className="text-[9px] text-red-500 tracking-wide uppercase font-bold flex items-center gap-1">
-              <span>AWAITING ADMIN APPROVAL</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </div>
-          </div>
-
-          {/* Card D: Biometric Machine Health */}
-          <div className="glassmorphism rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between h-[150px] cursor-pointer hover:border-red-500/30 transition-all duration-300" onClick={() => router.push("/attendance/biometric")}>
-            <div className="flex justify-between items-start">
-              <div>
-                <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">BIOMETRIC SYSTEM</span>
-                <span className={`text-xl font-black uppercase tracking-wider mt-3.5 block leading-none ${syncStatus === "Connected" ? "text-emerald-500" : "text-red-500"}`}>
-                  {syncStatus}
-                </span>
-              </div>
-              <div className={`p-3 rounded-xl ${syncStatus === "Connected" ? "bg-emerald-50 text-emerald-500" : "bg-red-50 text-red-500"}`}>
-                <Activity className="w-5 h-5 animate-pulse" />
-              </div>
-            </div>
-            <div className="text-[9px] text-[#64748B] tracking-wide uppercase font-bold">
-              LAST SCAN SYNC: <span className="text-[#0F172A] font-black">{lastSyncTime}</span>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Section: Interactive Layout Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-          
-          {/* Main Action Links */}
+          {/* Left Column: Stats */}
           <div className="lg:col-span-1 space-y-6">
-            <h2 className="text-base font-black tracking-widest text-[#0F172A] uppercase border-b border-zinc-200 pb-2 flex items-center gap-2">
-              <ClipboardCheck className="w-5 h-5 text-red-500" />
-              <span>MANUAL CHECK-IN CHEATS</span>
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4">
-              
-              <button 
-                onClick={() => router.push("/attendance/members")}
-                className="w-full bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl p-5 flex items-center gap-4 transition-all duration-300 text-left shadow-sm cursor-pointer hover:shadow-md"
-              >
-                <div className="p-3 bg-red-50 rounded-xl text-red-500 font-bold shrink-0">
-                  <Users className="w-6 h-6" />
-                </div>
+            {/* Card A: Present Today */}
+            <div className="glassmorphism rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between h-[150px]">
+              <div className="flex justify-between items-start">
                 <div>
-                  <span className="text-[10px] text-red-500 font-black tracking-wider block uppercase mb-0.5">ATHLETES</span>
-                  <span className="text-sm font-black uppercase text-[#0F172A]">MEMBER ATTENDANCE</span>
-                  <p className="text-[9px] text-[#64748B] uppercase tracking-wide mt-1">Manual entry list, scanner queue & check-in triggers.</p>
+                  <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">PRESENT TODAY</span>
+                  <span className="text-4xl font-black text-[#0F172A] mt-2 block leading-none">
+                    {memberCount + trainerCount + staffCount}
+                  </span>
                 </div>
-              </button>
-
-              <button 
-                onClick={() => router.push("/attendance/staff-trainers")}
-                className="w-full bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl p-5 flex items-center gap-4 transition-all duration-300 text-left shadow-sm cursor-pointer hover:shadow-md"
-              >
-                <div className="p-3 bg-amber-50 rounded-xl text-amber-500 font-bold shrink-0">
-                  <Users className="w-6 h-6" />
+                <div className="p-3 bg-red-50 rounded-xl">
+                  <UserCheck className="w-5 h-5 text-red-500" />
                 </div>
-                <div>
-                  <span className="text-[10px] text-amber-500 font-black tracking-wider block uppercase mb-0.5">STAFF & COACHES</span>
-                  <span className="text-sm font-black uppercase text-[#0F172A]">TRAINER & STAFF ATTENDANCE</span>
-                  <p className="text-[9px] text-[#64748B] uppercase tracking-wide mt-1">Punch logs, manual override tools & hours tracking.</p>
-                </div>
-              </button>
-
-              <button 
-                onClick={() => router.push("/attendance/sheet")}
-                className="w-full bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl p-5 flex items-center gap-4 transition-all duration-300 text-left shadow-sm cursor-pointer hover:shadow-md"
-              >
-                <div className="p-3 bg-blue-50 rounded-xl text-blue-500 font-bold shrink-0">
-                  <Calendar className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] text-blue-500 font-black tracking-wider block uppercase mb-0.5">SHEETS</span>
-                  <span className="text-sm font-black uppercase text-[#0F172A]">CONSOLIDATED ATTENDANCE</span>
-                  <p className="text-[9px] text-[#64748B] uppercase tracking-wide mt-1">Filtered daily/monthly sheets, exports PDF/Excel.</p>
-                </div>
-              </button>
-
+              </div>
+              <div className="text-[9px] text-[#64748B] tracking-wide uppercase font-bold flex flex-col gap-1">
+                <span className="text-red-500">{memberCount} Members</span>
+                <span>{trainerCount} Trainers</span>
+                <span>{staffCount} Staff</span>
+              </div>
             </div>
           </div>
 
-          {/* Today's Present List */}
-          <div className="lg:col-span-2 glassmorphism rounded-2xl p-6 flex flex-col min-h-[300px]">
+          {/* Right Column: Today's Present List */}
+          <div className="lg:col-span-3 glassmorphism rounded-2xl p-6 flex flex-col min-h-[300px]">
             <div className="flex justify-between items-center mb-6">
               <div>
                 <span className="text-[9px] text-[#64748B] tracking-widest font-black uppercase block">REAL-TIME FEED</span>
@@ -325,73 +244,89 @@ export default function AttendanceDashboard() {
               </span>
             </div>
 
-            <div className="flex-grow overflow-y-auto pr-2 space-y-3 max-h-[400px] scrollbar-thin scrollbar-thumb-zinc-200 scrollbar-track-transparent">
+            <div className="flex-grow overflow-y-auto pr-2 space-y-4 max-h-[600px] scrollbar-thin scrollbar-thumb-zinc-200 scrollbar-track-transparent">
               {presentLogs.length === 0 ? (
                 <div className="text-center py-12">
                   <Fingerprint className="w-8 h-8 text-zinc-300 mx-auto mb-3" />
                   <p className="text-xs text-[#64748B] uppercase tracking-wider font-bold">No one has checked in today yet.</p>
                 </div>
               ) : (
-                presentLogs.map((log) => (
-                  <div key={log.id} className="bg-white border border-zinc-100 p-4 rounded-xl flex items-center justify-between gap-4 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-4">
-                      {log.photo ? (
-                        <img src={log.photo} alt={log.name} className="w-10 h-10 rounded-full object-cover border-2 border-zinc-100" />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-zinc-100 flex items-center justify-center border-2 border-zinc-100">
-                          <UserCheck className="w-5 h-5 text-zinc-400" />
+                presentLogs.map((log) => {
+                  const isExpired = log.role === 'Member' && log.days_to_go !== null && log.days_to_go < 0;
+                  return (
+                    <div key={log.id} className={`bg-white border p-5 rounded-2xl flex items-center justify-between gap-4 shadow-sm hover:shadow-md transition-shadow ${
+                      isExpired ? 'border-red-300 bg-red-50/50' : 'border-zinc-100'
+                    }`}>
+                      <div className="flex items-center gap-5">
+                        <div className="relative group cursor-pointer">
+                          {log.photo ? (
+                            <img src={log.photo} alt={log.name} className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-sm transform group-hover:scale-150 group-hover:z-50 transition-all duration-300 origin-left" />
+                          ) : (
+                            <div className="w-20 h-20 rounded-full bg-zinc-100 flex items-center justify-center border-4 border-white shadow-sm transform group-hover:scale-150 group-hover:z-50 transition-all duration-300 origin-left">
+                              <UserCheck className="w-8 h-8 text-zinc-400" />
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-lg font-black text-[#0F172A] uppercase">{log.name}</span>
+                            <span className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider ${
+                              log.role === 'Trainer' ? 'bg-amber-50 text-amber-600' :
+                              log.role === 'Staff' ? 'bg-blue-50 text-blue-600' :
+                              isExpired ? 'bg-red-100 text-red-600' : 'bg-zinc-100 text-zinc-600'
+                            }`}>
+                              {log.role}
+                            </span>
+                            {isExpired && (
+                              <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-red-500 text-white animate-pulse">
+                                INACTIVE
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#64748B] font-bold tracking-wide mt-1.5 flex gap-4">
+                            <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-emerald-500" /> IN: <span className="text-[#0F172A]">{log.check_in || '--'}</span></span>
+                            {log.check_out && <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-red-500" /> OUT: <span className="text-[#0F172A]">{log.check_out}</span></span>}
+                            {log.last_present && <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-blue-500" /> LAST: <span className="text-[#0F172A]">{log.last_present}</span></span>}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Member Expiry & Due info */}
+                      {log.role === 'Member' && (
+                        <div className="flex items-center gap-5 text-right">
+                          {log.expiry_date ? (
+                            <div className="hidden sm:block">
+                              <span className="block text-[10px] text-[#64748B] font-bold tracking-widest uppercase">Plan Status</span>
+                              <span className={`text-sm font-black ${
+                                isExpired ? 'text-red-600' :
+                                log.days_to_go !== null && log.days_to_go <= 7 ? 'text-amber-500' : 'text-emerald-600'
+                              }`}>
+                                {isExpired ? 'EXPIRED' : 'ACTIVE'}
+                                <span className="block text-[10px] font-bold tracking-wider opacity-80 mt-0.5 text-zinc-400">
+                                  {log.expiry_date} 
+                                  {log.days_to_go !== null && log.days_to_go >= 0 && ` (${log.days_to_go}D LEFT)`}
+                                  {log.days_to_go !== null && log.days_to_go < 0 && ` (OVERDUE)`}
+                                </span>
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="hidden sm:block">
+                              <span className="block text-[10px] text-[#64748B] font-bold tracking-widest uppercase">Membership</span>
+                              <span className="text-sm font-black text-red-500">NO ACTIVE PLAN</span>
+                            </div>
+                          )}
+                          
+                          {(log.pending_dues ?? 0) > 0 && (
+                            <div className="bg-red-50 px-4 py-2 rounded-xl border border-red-200 shadow-sm">
+                              <span className="block text-[9px] text-red-500 font-bold tracking-widest uppercase">Pending Dues</span>
+                              <span className="text-sm font-black text-red-600">₹{log.pending_dues.toFixed(2)}</span>
+                            </div>
+                          )}
                         </div>
                       )}
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-black text-[#0F172A] uppercase">{log.name}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider ${
-                            log.role === 'Trainer' ? 'bg-amber-50 text-amber-600' :
-                            log.role === 'Staff' ? 'bg-blue-50 text-blue-600' :
-                            'bg-red-50 text-red-600'
-                          }`}>
-                            {log.role}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-[#64748B] font-bold tracking-wide mt-0.5 flex gap-3">
-                          <span>IN: {log.check_in || '--'}</span>
-                          {log.check_out && <span>OUT: {log.check_out}</span>}
-                        </div>
-                      </div>
                     </div>
-
-                    {/* Member Expiry & Due info */}
-                    {log.role === 'Member' && (
-                      <div className="flex items-center gap-4 text-right">
-                        {log.expiry_date ? (
-                          <div className="hidden sm:block">
-                            <span className="block text-[9px] text-[#64748B] font-bold tracking-widest uppercase">Expires On</span>
-                            <span className={`text-xs font-black ${
-                              log.days_to_go !== null && log.days_to_go < 0 ? 'text-red-500' :
-                              log.days_to_go !== null && log.days_to_go <= 7 ? 'text-amber-500' : 'text-[#0F172A]'
-                            }`}>
-                              {log.expiry_date} 
-                              {log.days_to_go !== null && log.days_to_go >= 0 && <span className="text-[9px] font-bold ml-1 tracking-wider opacity-70">({log.days_to_go}D LEFT)</span>}
-                              {log.days_to_go !== null && log.days_to_go < 0 && <span className="text-[9px] font-bold ml-1 tracking-wider opacity-70">(OVERDUE)</span>}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="hidden sm:block">
-                            <span className="block text-[9px] text-[#64748B] font-bold tracking-widest uppercase">Membership</span>
-                            <span className="text-xs font-black text-red-500">NO ACTIVE PLAN</span>
-                          </div>
-                        )}
-                        
-                        {(log.pending_dues ?? 0) > 0 && (
-                          <div className="bg-red-50 px-3 py-1.5 rounded-lg border border-red-100">
-                            <span className="block text-[8px] text-red-500 font-bold tracking-widest uppercase">Pending Dues</span>
-                            <span className="text-xs font-black text-red-600">₹{log.pending_dues.toFixed(2)}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

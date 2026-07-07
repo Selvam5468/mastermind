@@ -17,63 +17,77 @@ def get_device_config():
     
     if isinstance(ip, str):
         ip = ip.strip()
-    if isinstance(username, str):
-        username = username.strip()
-    if isinstance(password, str):
-        password = password.strip()
+    
+    # Strictly cast to string to fix Django lazy evaluation bugs in requests hashing
+    username = str(username).strip()
+    password = str(password).strip()
         
     return ip, port, username, password
 
 def check_device_connectivity():
     """
-    Verifies connection to the biometric device by calling the system deviceInfo capability.
+    Validates if the Django server can communicate with the biometric machine
+    using the correct credentials and handling the challenge response.
     """
+    # 1. Get your verified configurations
     ip, port, username, password = get_device_config()
-    url = f"http://{ip}:{port}/ISAPI/System/deviceInfo?format=json"
+    
+    # Force raw string evaluation for the password containing special characters
+    raw_password = str(password) 
+    
+    # We use a lightweight system endpoint to test the connection quickly
+    url = f"http://{ip}:{port}/ISAPI/System/deviceInfo"
     
     try:
-        response = requests.get(
-            url,
-            auth=HTTPDigestAuth(username, password),
-            timeout=5
-        )
+        # Create a fresh session context for the ping check
+        session = requests.Session()
+        session.auth = HTTPDigestAuth(username, raw_password)
+        
+        response = session.get(url, timeout=4)
+        
         if response.status_code == 200:
-            return True, "Successfully connected to biometric device."
+            return True, "Success"
         elif response.status_code == 401:
             return False, "Authentication failed: Invalid admin credentials."
         else:
-            return False, f"Device returned unexpected status code: {response.status_code}."
-    except requests.exceptions.Timeout:
-        return False, f"Network timeout: Unable to reach device at {ip}:{port}."
-    except requests.exceptions.ConnectionError:
-        return False, f"Connection error: Device at {ip}:{port} is unreachable."
-    except Exception as e:
-        return False, f"Handshake failed: {str(e)}"
+            return False, f"Device responded with status code: {response.status_code}"
+            
+    except requests.exceptions.RequestException as e:
+        return False, f"Network connection failed: {str(e)}"
 
 def sync_all_users():
     """
     Synchronizes active Members, Trainers, and Staff Users to the biometric device.
-    Uses ISAPI endpoints to search first, and then Record or Modify.
     """
     ip, port, username, password = get_device_config()
-    auth = HTTPDigestAuth(username, password)
-    base_url = f"http://{ip}:{port}/ISAPI"
     
-    # 1. Check connectivity first
+    # Check connectivity first
     conn_ok, conn_msg = check_device_connectivity()
     if not conn_ok:
         raise Exception(f"Biometric device offline/unreachable: {conn_msg}")
         
-    # 2. Gather active people from Django database
     users_to_sync = []
     
     # Active members
     for m in Member.objects.filter(status='Active'):
         if not m.biometric_id:
             m.save() # auto-generates if missing
+            
+        # Calculate expiry date from active membership
+        latest_membership = m.memberships.filter(status='Active').order_by('-end_date').first()
+        if latest_membership and latest_membership.end_date:
+            end_time = f"{latest_membership.end_date}T23:59:59"
+        else:
+            # If no active membership, expire them immediately (yesterday)
+            from django.utils import timezone
+            from datetime import timedelta
+            yesterday = (timezone.now() - timedelta(days=1)).strftime('%Y-%m-%d')
+            end_time = f"{yesterday}T23:59:59"
+            
         users_to_sync.append({
             'employeeNo': m.biometric_id,
-            'name': f"{m.first_name} {m.last_name}"[:32]
+            'name': f"{m.first_name} {m.last_name}"[:32],
+            'end_time': end_time
         })
         
     # Active trainers
@@ -85,7 +99,8 @@ def sync_all_users():
             t.save()
         users_to_sync.append({
             'employeeNo': t.biometric_id,
-            'name': f"{t.first_name} {t.last_name}"[:32]
+            'name': f"{t.first_name} {t.last_name}"[:32],
+            'end_time': "2035-12-31T23:59:59"
         })
         
     # Active staff users
@@ -99,124 +114,89 @@ def sync_all_users():
             u.save()
         users_to_sync.append({
             'employeeNo': u.biometric_id,
-            'name': f"{u.first_name} {u.last_name}"[:32]
+            'name': f"{u.first_name} {u.last_name}"[:32],
+            'end_time': "2035-12-31T23:59:59"
         })
         
     synced_count = 0
-    
     for user_data in users_to_sync:
         emp_no = user_data['employeeNo']
         name = user_data['name']
-        if sync_single_user(emp_no, name, ip, port, auth):
+        end_time = user_data['end_time']
+        
+        # Pass username and password directly instead of a shared session
+        if sync_single_user(emp_no, name, end_time, ip, port, username, password):
             synced_count += 1
             
     return synced_count
 
-def sync_single_user(emp_no, name, ip=None, port=None, auth=None):
+def sync_single_user(emp_no, name, end_time, ip, port, username, password):
     """
-    Synchronize a single user to the Hikvision device.
+    Synchronizes an individual user using an isolated authentication session 
+    to prevent mid-loop 401 desynchronization errors.
     """
-    if not ip or not port or not auth:
-        ip, port, username, password = get_device_config()
-        auth = HTTPDigestAuth(username, password)
-        
-    base_url = f"http://{ip}:{port}/ISAPI"
+    base_url = f"http://{ip}:{port}/ISAPI/AccessControl/UserInfo"
     
-    # Check if user exists on the Hikvision device using UserInfo search
-    search_url = f"{base_url}/AccessControl/UserInfo/Search?format=json"
+    # Create an isolated session specifically for THIS user iteration
+    session = requests.Session()
+    session.auth = HTTPDigestAuth(username, str(password))
+    
+    # Search payload using the correct case-sensitive parameter
+    search_url = f"{base_url}/Search?format=json"
     search_payload = {
         "UserInfoSearchCond": {
             "searchID": f"sync_{emp_no}",
             "searchResultPosition": 0,
             "maxResults": 1,
-            "EmployeeNoList": [
-                {"employeeNo": emp_no}
-            ]
+            "employeeNoList": [{"employeeNo": str(emp_no)}]
         }
     }
     
-    exists = False
     try:
-        search_res = requests.post(search_url, json=search_payload, auth=auth, timeout=5)
-        if search_res.status_code == 401:
-            from requests.auth import HTTPBasicAuth
-            ip, port, username, password = get_device_config()
-            search_res = requests.post(search_url, json=search_payload, auth=HTTPBasicAuth(username, password), timeout=5)
-            
+        search_res = session.post(search_url, json=search_payload, timeout=5)
+        
+        user_exists = False
         if search_res.status_code == 200:
             res_data = search_res.json()
-            search_ret = res_data.get("UserInfoSearchRet", {})
-            num_matches = search_ret.get("numOfMatches", 0)
+            num_matches = res_data.get("UserInfoSearchRes", {}).get("numOfMatches", 0)
             if num_matches > 0:
-                exists = True
-    except Exception as e:
-        logger.warning(f"Failed to query status of user {emp_no} on device: {str(e)}")
-        # If search fails, we'll try PUT first, fallback to POST
-        
-    # Standard ISAPI UserInfo payload
-    user_info_payload = {
-        "UserInfo": {
-            "employeeNo": emp_no,
-            "name": name,
-            "userType": "normal",
-            "Valid": {
-                "enable": True,
-                "beginTime": "2020-01-01T00:00:00",
-                "endTime": "2035-12-31T23:59:59",
-                "timeType": "local"
-            },
-            "doorRight": "1",
-            "RightPlan": [
-                {
-                    "doorNo": 1,
-                    "planTemplateNo": "1"
-                }
-            ]
-        }
-    }
-    
-    try:
-        from requests.auth import HTTPBasicAuth
-        ip, port, username, password = get_device_config()
-        
-        if exists:
-            # Update existing user info on device
-            modify_url = f"{base_url}/AccessControl/UserInfo/Modify?format=json"
-            res = requests.put(modify_url, json=user_info_payload, auth=auth, timeout=5)
-            if res.status_code == 401:
-                res = requests.put(modify_url, json=user_info_payload, auth=HTTPBasicAuth(username, password), timeout=5)
-                
-            if res.status_code == 200:
-                return True
-            else:
-                logger.error(f"Hikvision Modify user {emp_no} returned code {res.status_code}: {res.text}")
-        else:
-            # Create user info record on device
-            record_url = f"{base_url}/AccessControl/UserInfo/Record?format=json"
-            res = requests.post(record_url, json=user_info_payload, auth=auth, timeout=5)
-            if res.status_code == 401:
-                res = requests.post(record_url, json=user_info_payload, auth=HTTPBasicAuth(username, password), timeout=5)
-                
-            if res.status_code == 200:
-                return True
-            elif res.status_code == 400 and "deviceUserAlreadyExist" in res.text:
-                # Search failed to find them, but they exist. Fallback to Modify!
-                modify_url = f"{base_url}/AccessControl/UserInfo/Modify?format=json"
-                mod_res = requests.put(modify_url, json=user_info_payload, auth=auth, timeout=5)
-                if mod_res.status_code == 401:
-                    mod_res = requests.put(modify_url, json=user_info_payload, auth=HTTPBasicAuth(username, password), timeout=5)
-                    
-                if mod_res.status_code == 200:
-                    return True
-                else:
-                    logger.error(f"Hikvision Modify (Fallback) user {emp_no} returned code {mod_res.status_code}: {mod_res.text}")
-            else:
-                logger.error(f"Hikvision Record user {emp_no} returned code {res.status_code}: {res.text}")
-    except Exception as e:
-        logger.error(f"Error communicating user sync ({emp_no}) to Hikvision: {str(e)}")
-        
-    return False
+                user_exists = True
 
+        # Assign correct endpoint based on existence check
+        if user_exists:
+            action_url = f"{base_url}/Modify?format=json"
+            action_method = session.put
+            action_name = "Modify"
+        else:
+            action_url = f"{base_url}/SetUp?format=json"
+            action_method = session.post
+            action_name = "SetUp"
+
+        user_payload = {
+            "UserInfo": {
+                "employeeNo": str(emp_no),
+                "name": str(name),
+                "userType": "normal",
+                "Valid": {
+                    "enable": True,
+                    "beginTime": "2026-01-01T00:00:00",
+                    "endTime": str(end_time)
+                }
+            }
+        }
+
+        final_res = action_method(action_url, json=user_payload, timeout=5)
+        
+        if final_res.status_code == 200:
+            print(f"✅ Successfully synced [{action_name}] User {emp_no} ({name})")
+            return True
+        else:
+            print(f"❌ Hikvision rejected User {emp_no}. Code: {final_res.status_code}, Msg: {final_res.text}")
+            return False
+
+    except Exception as e:
+        print(f"⚠️ Exception hit for User {emp_no}: {str(e)}")
+        return False
 def process_biometric_punch(employee_no, time_str):
     """
     Process a single biometric punch event and log it in the appropriate table.
@@ -377,11 +357,17 @@ def process_biometric_punch(employee_no, time_str):
 
     return False, f"Unrecognized biometric_id: {employee_no} (no matching Member, Trainer, or Staff found)"
 
+"""
+# [DISABLED FOR NOW] 
+# The offline log fetching (Method B) is currently deactivated.
+# We are strictly relying on the live biometric_listener.py for attendance.
+# Uncomment this block in the future if you need to manually recover offline logs.
+
 def sync_attendance_logs():
-    """
+    \"\"\"
     Queries the biometric device for today's event logs, processes them,
     and logs attendance records in the Django database.
-    """
+    \"\"\"
     ip, port, username, password = get_device_config()
     auth = HTTPDigestAuth(username, password)
     url = f"http://{ip}:{port}/ISAPI/AccessControl/AcsEvent?format=json"
@@ -410,15 +396,20 @@ def sync_attendance_logs():
     }
 
     try:
+        # Create an isolated session
+        session = requests.Session()
+        session.auth = HTTPDigestAuth(username, password)
+        
+        # 🚨 HIKVISION FIRMWARE BUG FIX 🚨
+        # The machine refuses to send the "puzzle" (WWW-Authenticate) on the POST AcsEvent endpoint.
+        # We must "prime" the session by doing a basic GET request to a safe endpoint first.
+        # This forces the machine to give us the puzzle, which our session solves and remembers!
+        dummy_url = f"http://{ip}:{port}/ISAPI/System/deviceInfo"
+        session.get(dummy_url, timeout=5)  # Session is now fully authenticated!
+        
+        # NOW we can safely send the AcsEvent request with the authenticated session!
         url = f"http://{ip}:{port}/ISAPI/AccessControl/AcsEvent?format=json"
-        
-        # Use direct requests.post with json and auth parameter (like check_logs.py)
-        response = requests.post(url, json=payload, auth=auth, timeout=10)
-        
-        # Fallback to Basic Auth if Digest fails
-        if response.status_code == 401:
-            from requests.auth import HTTPBasicAuth
-            response = requests.post(url, json=payload, auth=HTTPBasicAuth(username, password), timeout=10)
+        response = session.post(url, json=payload, timeout=10)
             
         if response.status_code != 200:
             logger.error(f"Hikvision AcsEvent search returned code {response.status_code}: {response.text}")
@@ -461,10 +452,10 @@ def sync_attendance_logs():
         return 0
 
 def start_continuous_sync(interval_seconds=5):
-    """
+    \"\"\"
     Runs an infinite loop on a background thread, continuously syncing
     attendance logs from the biometric device.
-    """
+    \"\"\"
     import time
     
     logger.info(f"Starting continuous biometric sync thread (interval: {interval_seconds}s)")
@@ -477,3 +468,4 @@ def start_continuous_sync(interval_seconds=5):
         
         # Sleep until the next interval
         time.sleep(interval_seconds)
+"""

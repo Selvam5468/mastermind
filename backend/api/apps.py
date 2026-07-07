@@ -17,11 +17,12 @@ class ApiConfig(AppConfig):
         if 'runserver' not in sys.argv:
             return
             
-        from .biometric_service import start_continuous_sync
+        # [DISABLED FOR NOW] Backup offline continuous sync is disabled.
+        # from .biometric_service import start_continuous_sync
         
-        sync_thread = threading.Thread(
-            target=start_continuous_sync, 
-            kwargs={'interval_seconds': 15}, 
-            daemon=True
-        )
-        sync_thread.start()
+        # sync_thread = threading.Thread(
+        #     target=start_continuous_sync, 
+        #     kwargs={'interval_seconds': 15}, 
+        #     daemon=True
+        # )
+        # sync_thread.start()

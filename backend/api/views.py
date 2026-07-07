@@ -622,12 +622,13 @@ class BiometricSyncLogViewSet(viewsets.ModelViewSet):
     permission_classes = []
 
     def create(self, request, *args, **kwargs):
-        from .biometric_service import sync_all_users, sync_attendance_logs
+        from .biometric_service import sync_all_users
         try:
             synced_count = sync_all_users()
-            attendance_synced = sync_attendance_logs()
+            # attendance_synced = sync_attendance_logs()  # [DISABLED FOR NOW]
+            
             log = BiometricSyncLog.objects.create(
-                records_synced=synced_count + attendance_synced,
+                records_synced=synced_count,
                 status='Success',
                 error_message=None
             )
@@ -793,6 +794,9 @@ class BiometricRawLogsView(APIView):
             dues = MembershipDue.objects.filter(membership__member=att.member, status__in=['Pending', 'Overdue'])
             total_pending = sum(d.amount_due - d.amount_paid for d in dues)
 
+            last_present_att = MemberAttendance.objects.filter(member=att.member, date__lt=target_date, status='Present').order_by('-date').first()
+            last_present = last_present_att.date.strftime("%b %d, %Y") if last_present_att else "First Day"
+
             logs.append({
                 "id": f"mem_{att.id}",
                 "role": "Member",
@@ -806,12 +810,16 @@ class BiometricRawLogsView(APIView):
                 "sort_time": att.check_in,
                 "days_to_go": days_to_go,
                 "expiry_date": expiry_date,
-                "pending_dues": float(total_pending) if total_pending > 0 else 0
+                "pending_dues": float(total_pending) if total_pending > 0 else 0,
+                "last_present": last_present
             })
 
         # 2. Trainer Attendance
         trainers = TrainerAttendance.objects.filter(date=target_date)
         for att in trainers:
+            last_present_att = TrainerAttendance.objects.filter(trainer=att.trainer, date__lt=target_date, status='Present').order_by('-date').first()
+            last_present = last_present_att.date.strftime("%b %d, %Y") if last_present_att else "First Day"
+            
             logs.append({
                 "id": f"trn_{att.id}",
                 "role": "Trainer",
@@ -822,12 +830,16 @@ class BiometricRawLogsView(APIView):
                 "check_out": att.check_out.strftime("%I:%M %p") if att.check_out else None,
                 "status": att.status,
                 "raw_log": att.biometric_log,
-                "sort_time": att.check_in
+                "sort_time": att.check_in,
+                "last_present": last_present
             })
 
         # 3. Staff Attendance
         staff = StaffAttendance.objects.filter(date=target_date)
         for att in staff:
+            last_present_att = StaffAttendance.objects.filter(user=att.user, date__lt=target_date, status='Present').order_by('-date').first()
+            last_present = last_present_att.date.strftime("%b %d, %Y") if last_present_att else "First Day"
+            
             logs.append({
                 "id": f"stf_{att.id}",
                 "role": "Staff",
@@ -838,7 +850,8 @@ class BiometricRawLogsView(APIView):
                 "check_out": att.check_out.strftime("%I:%M %p") if att.check_out else None,
                 "status": att.status,
                 "raw_log": att.biometric_log,
-                "sort_time": att.check_in
+                "sort_time": att.check_in,
+                "last_present": last_present
             })
 
         # Filter out records without check_in
