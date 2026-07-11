@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Mind — Lifestyle & Fitness Studio</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --background: #ffffff;
+      --ink: #0a0a0a;
+      --accent: #b15f2c;
+      --ease: cubic-bezier(0.19, 1, 0.22, 1);
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    
+    body {
+      font-family: 'Onest', sans-serif;
+      background: var(--background);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+    
+    /* 12-col adaptive grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 1rem;
+      padding: 0 2rem;
+      width: 100%;
+      max-width: 1920px;
+      margin: 0 auto;
+    }
+    
+    /* Typography */
+    h1 {
+      font-size: clamp(3rem, 8vw, 8rem);
+      line-height: 0.9;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+    }
+    
+    h2 {
+      font-size: clamp(2rem, 5vw, 4rem);
+      line-height: 1;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    
+    .label {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: block;
+    }
+    
+    p {
+      font-size: 1.125rem;
+      line-height: 1.4;
+      font-weight: 400;
+      color: #666;
+    }
+    
+    a, button {
+      font-family: inherit;
+      color: inherit;
+      text-decoration: none;
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+    
+    /* Reveal Styles */
+    .reveal-line {
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: top;
+    }
+    .reveal-word {
+      display: inline-block;
+      transform: translateY(100%);
+      opacity: 0;
+      transition: transform 1s var(--ease), opacity 1s var(--ease);
+    }
+    .reveal-line.is-visible .reveal-word {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    
+    .reveal-blur {
+      filter: blur(10px);
+      opacity: 0;
+      transition: filter 1s var(--ease), opacity 1s var(--ease);
+    }
+    .reveal-blur.is-visible {
+      filter: blur(0);
+      opacity: 1;
+    }
+    
+    /* Sections */
+    section {
+      padding: 8rem 0;
+    }
+    
+    .hero {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      position: relative;
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    
+    .hero canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+    }
+    
+    .hero .grid {
+      z-index: 1;
+    }
+    
+    .hero h1 {
+      grid-column: 1 / 11;
+      color: white;
+      mix-blend-mode: difference;
+    }
+    
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 2rem;
+      display: flex;
+      justify-content: space-between;
+      z-index: 100;
+      color: white;
+      mix-blend-mode: difference;
+      pointer-events: none;
+    }
+    
+    .header > * {
+      pointer-events: auto;
+    }
+    
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+    
+    /* Sub-nav in Hero */
+    .hero-sub {
+      position: absolute;
+      bottom: 2rem;
+      left: 0;
+      width: 100%;
+    }
+    .hero-sub .grid {
+      align-items: end;
+      color: white;
+      mix-blend-mode: difference;
+    }
+    .hero-sub p {
+      color: #ccc;
+    }
+    
+    /* Carousel */
+    .carousel-section {
+      background: var(--ink);
+      color: white;
+      overflow: hidden;
+      padding: 4rem 0;
+    }
+    
+    .carousel-track {
+      display: flex;
+      gap: 2rem;
+      padding: 0 2rem;
+      width: 300%;
+      will-change: transform;
+    }
+    
+    .carousel-item {
+      flex: 1;
+      aspect-ratio: 4/3;
+      background: #1a1a1a;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2rem;
+      border-radius: 4px;
+    }
+    
+    .carousel-item h3 {
+      font-size: 2rem;
+      font-weight: 500;
+    }
+    
+    /* About */
+    .about-text {
+      grid-column: 3 / 11;
+      font-size: clamp(1.5rem, 3vw, 2.5rem);
+      line-height: 1.2;
+      color: var(--ink);
+    }
+    
+    /* Status bar */
+    .status-bar {
+      border-top: 1px solid #e0e0e0;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 1rem 0;
+      margin: 4rem 0;
+    }
+    
+    .status-bar .grid {
+      display: flex;
+      justify-content: space-between;
+    }
+    
+    /* CreateBand */
+    .create-band {
+      font-size: clamp(3rem, 8vw, 8rem);
+      font-weight: 600;
+      text-align: center;
+      line-height: 0.9;
+      white-space: nowrap;
+      overflow: hidden;
+      padding: 8rem 0;
+    }
+    
+    .create-band span {
+      display: inline-block;
+      margin: 0 1vw;
+    }
+    .create-band .arrow {
+      color: var(--accent);
+    }
+    
+    /* Portfolio/Programs List */
+    .portfolio-list {
+      grid-column: 1 / -1;
+      border-top: 1px solid #e0e0e0;
+    }
+    
+    .portfolio-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2rem 0;
+      border-bottom: 1px solid #e0e0e0;
+      cursor: pointer;
+      position: relative;
+    }
+    
+    .portfolio-item h3 {
+      font-size: 2rem;
+      font-weight: 500;
+      transition: transform 0.3s var(--ease);
+    }
+    
+    .portfolio-item p {
+      font-size: 1rem;
+      text-align: right;
+    }
+    
+    .portfolio-item:hover h3 {
+      transform: translateX(20px);
+      color: var(--accent);
+    }
+    
+    /* Footer */
+    .footer {
+      background: var(--ink);
+      color: white;
+      padding-top: 8rem;
+      padding-bottom: 2rem;
+    }
+    
+    .footer h2 {
+      grid-column: 1 / 8;
+    }
+    
+    .footer-cta {
+      grid-column: 1 / 8;
+      margin-top: 2rem;
+    }
+    
+    .footer-cta a {
+      display: inline-block;
+      padding: 1rem 2rem;
+      background: white;
+      color: var(--ink);
+      font-weight: 600;
+      border-radius: 40px;
+      transition: background 0.3s var(--ease);
+    }
+    
+    .footer-cta a:hover {
+      background: var(--accent);
+      color: white;
+    }
+    
+    .footer-links {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8rem;
+      border-top: 1px solid #333;
+      padding-top: 2rem;
+    }
+    
+    .footer-col h4 {
+      margin-bottom: 1rem;
+      color: #666;
+    }
+    
+    .footer-col ul {
+      list-style: none;
+    }
+    
+    .footer-col li {
+      margin-bottom: 0.5rem;
+    }
+    
+    .footer-col a:hover {
+      color: var(--accent);
+    }
+    
+    /* Responsive tweaks */
+    @media (max-width: 768px) {
+      .grid {
+        display: flex;
+        flex-direction: column;
+      }
+      .about-text {
+        font-size: 1.5rem;
+      }
+      .carousel-track {
+        width: 100%;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="logo font-semibold">Master Mind</div>
+    <div class="clock" id="clock">00:00:00</div>
+  </header>
+
+  <section class="hero">
+    <canvas id="liquid-canvas"></canvas>
+    <div class="grid">
+      <h1 class="reveal-line">
+        <span class="reveal-word">Premium conditioning,</span><br/>
+        <span class="reveal-word">built with raw</span><br/>
+        <span class="reveal-word">discipline.</span>
+      </h1>
+    </div>
+    <div class="hero-sub">
+      <div class="grid">
+        <div style="grid-column: 1 / 4;">
+          <span class="label">Based In</span>
+          <p class="reveal-blur">New York</p>
+        </div>
+        <div style="grid-column: 4 / 8;">
+          <span class="label">Focus</span>
+          <p class="reveal-blur">Strength & Endurance</p>
+        </div>
+        <div style="grid-column: 10 / 13; text-align: right;">
+          <p class="reveal-blur">Scroll down</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="status-bar">
+    <div class="grid">
+      <span class="reveal-blur">Training since 2018</span>
+      <span class="reveal-blur">Open 24/7, all year round</span>
+      <span class="reveal-blur">1000+ members transformed</span>
+    </div>
+  </section>
+
+  <section class="carousel-section">
+    <div class="carousel-track" id="carousel">
+      <div class="carousel-item">
+        <span class="label">01 / Strength Training</span>
+        <h3>Built to conquer.</h3>
+      </div>
+      <div class="carousel-item">
+        <span class="label">02 / Conditioning</span>
+        <h3>Endurance to last.</h3>
+      </div>
+      <div class="carousel-item">
+        <span class="label">03 / Nutrition</span>
+        <h3>Fuel for performance.</h3>
+      </div>
+    </div>
+  </section>
+
+  <section class="about">
+    <div class="grid">
+      <p class="about-text reveal-blur">
+        We partner with dedicated individuals to build resilient bodies, iron mindsets, and the discipline that holds them together.
+      </p>
+    </div>
+  </section>
+
+  <section class="create-band">
+    <div id="band-text">
+      <span>TRAIN</span><span class="arrow">→</span><span>LIFT</span><span class="arrow">→</span><span>HEAVIER</span>
+    </div>
+  </section>
+
+  <section class="portfolio">
+    <div class="grid">
+      <div style="grid-column: 1 / -1; margin-bottom: 2rem;">
+        <span class="label">Our Programs</span>
+      </div>
+      <div class="portfolio-list">
+        <div class="portfolio-item reveal-blur">
+          <h3>Hypertrophy Program</h3>
+          <p>A complete system for building muscle and strength.</p>
+        </div>
+        <div class="portfolio-item reveal-blur">
+          <h3>Athletic Conditioning</h3>
+          <p>High-intensity training for functional performance.</p>
+        </div>
+        <div class="portfolio-item reveal-blur">
+          <h3>Powerlifting Prep</h3>
+          <p>Focus on the big three lifts with expert coaching.</p>
+        </div>
+        <div class="portfolio-item reveal-blur">
+          <h3>Fat Loss Protocol</h3>
+          <p>Science-based approach to leaning out.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats" style="padding: 4rem 0;">
+    <div class="grid">
+      <div style="grid-column: 1 / 4;" class="reveal-blur">
+        <h2 style="font-size: 3rem;">2000+</h2>
+        <p>Active Members</p>
+      </div>
+      <div style="grid-column: 4 / 7;" class="reveal-blur">
+        <h2 style="font-size: 3rem;">95%</h2>
+        <p>Success Rate</p>
+      </div>
+      <div style="grid-column: 7 / 10;" class="reveal-blur">
+        <h2 style="font-size: 3rem;">10</h2>
+        <p>Years of Excellence</p>
+      </div>
+      <div style="grid-column: 10 / 13;" class="reveal-blur">
+        <h2 style="font-size: 3rem;">25+</h2>
+        <p>Expert Coaches</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="grid">
+      <h2 class="reveal-blur">Ready to transform your life? Let's get to work.</h2>
+      <div class="footer-cta reveal-blur">
+        <a href="#contact">Start your journey</a>
+      </div>
+      <div class="footer-links">
+        <div class="footer-col">
+          <h4>Studio</h4>
+          <ul>
+            <li><a href="#">About</a></li>
+            <li><a href="#">Careers</a></li>
+            <li><a href="#">Contact</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Programs</h4>
+          <ul>
+            <li><a href="#">Personal Training</a></li>
+            <li><a href="#">Group Classes</a></li>
+            <li><a href="#">Recovery Zone</a></li>
+            <li><a href="#">Nutrition</a></li>
+          </ul>
+        </div>
+        <div class="footer-col" style="text-align: right;">
+          <h4>Equipment by</h4>
+          <ul>
+            <li>Rogue Fitness</li>
+            <li>Eleiko</li>
+            <li>Hammer Strength</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import Lenis from 'https://unpkg.com/lenis@1.3.23/dist/lenis.mjs';
+
+    // 1. Adaptive Grid sizing (as per prompt instructions)
+    function applyAdaptiveGrid() {
+      const FONT_BASE = 16, baseWidth = 1920, coef = 0.6666;
+      const w = window.innerWidth;
+      const widthReduction = ((baseWidth - w) / baseWidth) * 100;
+      const size = FONT_BASE - (FONT_BASE * (widthReduction * coef)) / 100;
+      if (size > FONT_BASE && w > 768) {
+        document.documentElement.style.fontSize = size + 'px';
+      } else {
+        document.documentElement.style.removeProperty('font-size');
+      }
+    }
+    applyAdaptiveGrid();
+    window.addEventListener('resize', applyAdaptiveGrid);
+
+    // 2. Lenis Scroll
+    const lenis = new Lenis({
+      duration: 1.2,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+    });
+    function raf(time) {
+      lenis.raf(time);
+      requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
+
+    // 3. Header Clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 4. Reveal Observer
+    const observerOptions = { root: null, rootMargin: '0px', threshold: 0.2 };
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, observerOptions);
+    
+    document.querySelectorAll('.reveal-line, .reveal-blur').forEach(el => {
+      revealObserver.observe(el);
+    });
+
+    // 5. Spring Helpers & Carousel Parallax
+    const carousel = document.getElementById('carousel');
+    let currentScroll = 0;
+    
+    lenis.on('scroll', (e) => {
+      // Very basic parallax for the carousel based on scroll
+      const rect = carousel.parentElement.getBoundingClientRect();
+      const inView = rect.top < window.innerHeight && rect.bottom > 0;
+      if (inView) {
+        const progress = 1 - (rect.bottom / (window.innerHeight + rect.height));
+        // Move track left based on scroll progress
+        const move = -progress * 30; // max 30% shift
+        carousel.style.transform = `translate3d(${move}%, 0, 0)`;
+      }
+    });
+
+    // 6. Liquid Reveal Canvas
+    // Simplified simulation of a liquid wipe using pointer events
+    const canvas = document.getElementById('liquid-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    let w, h;
+    function resizeCanvas() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+      drawImages();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    const imgBefore = new Image();
+    const imgAfter = new Image();
+    // Using the exact urls requested by prompt
+    imgBefore.src = 'https://api.getlayers.ai/storage/v1/object/public/public/assets/lumora-e8b711fc68/hero/after.jpg';
+    imgAfter.src = 'https://api.getlayers.ai/storage/v1/object/public/public/assets/lumora-e8b711fc68/hero/before.jpg';
+    imgBefore.crossOrigin = 'anonymous';
+    imgAfter.crossOrigin = 'anonymous';
+
+    let imagesLoaded = 0;
+    function onLoad() {
+      imagesLoaded++;
+      if (imagesLoaded === 2) resizeCanvas();
+    }
+    imgBefore.onload = onLoad;
+    imgAfter.onload = onLoad;
+
+    // Brush state
+    const brushRadius = 143;
+    let pointerX = -1000, pointerY = -1000;
+    
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerX = e.clientX - rect.left;
+      pointerY = e.clientY - rect.top;
+    });
+    
+    // We draw imgBefore, then we cut out a circle around pointer using composite ops, revealing imgAfter behind it
+    function drawImages() {
+      if (imagesLoaded < 2) return;
+      
+      // Clear canvas
+      ctx.clearRect(0, 0, w, h);
+      
+      // Draw background (after)
+      ctx.globalCompositeOperation = 'source-over';
+      drawCover(imgAfter, ctx, w, h);
+      
+      // Create a temporary canvas for the mask
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = w;
+      tempCanvas.height = h;
+      const tCtx = tempCanvas.getContext('2d');
+      
+      // Draw foreground (before)
+      drawCover(imgBefore, tCtx, w, h);
+      
+      // Erase circle
+      tCtx.globalCompositeOperation = 'destination-out';
+      tCtx.beginPath();
+      tCtx.arc(pointerX, pointerY, brushRadius, 0, Math.PI * 2);
+      tCtx.fill();
+      
+      // Draw temp onto main
+      ctx.drawImage(tempCanvas, 0, 0);
+      
+      requestAnimationFrame(drawImages);
+    }
+    
+    function drawCover(img, ctx, w, h) {
+      const imgRatio = img.width / img.height;
+      const canvasRatio = w / h;
+      let drawW, drawH, drawX, drawY;
+      if (canvasRatio > imgRatio) {
+        drawW = w;
+        drawH = w / imgRatio;
+        drawX = 0;
+        drawY = (h - drawH) / 2;
+      } else {
+        drawW = h * imgRatio;
+        drawH = h;
+        drawX = (w - drawW) / 2;
+        drawY = 0;
+      }
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    }
+    
+    // Start drawing loop
+    requestAnimationFrame(drawImages);
+    
+  </script>
+</body>
+</html>

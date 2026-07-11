@@ -1,0 +1,317 @@
+@import "tailwindcss";
+
+:root {
+  --background: #1a1d24;
+  --foreground: #ffffff;
+  --neon-red: #ff003c;
+  --neon-red-glow: 0 0 10px rgba(255, 0, 60, 0.6), 0 0 20px rgba(255, 0, 60, 0.4), 0 0 40px rgba(255, 0, 60, 0.2);
+  --font-montserrat: var(--font-montserrat);
+}
+
+/* Empty ruleset removed */
+
+body {
+  background-color: #1a1d24 !important;
+  color: #ffffff !important;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-montserrat), sans-serif !important;
+}
+
+/* Custom metallic text styling */
+.metallic-text {
+  background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 30%, #94a3b8 50%, #cbd5e1 70%, #ffffff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.8));
+}
+
+/* Premium glassmorphism login card style */
+.glassmorphism {
+  background: rgba(8, 8, 8, 0.65);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 2px rgba(255, 255, 255, 0.15) inset;
+}
+
+.glassmorphism:hover {
+  border-color: rgba(255, 0, 60, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(255, 0, 60, 0.08), 0 0 2px rgba(255, 255, 255, 0.2) inset;
+}
+
+/* Custom glowing red neon button shadow and state styling */
+.neon-glow-btn {
+  box-shadow: 0 0 15px rgba(255, 0, 60, 0.4);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.neon-glow-btn:hover {
+  box-shadow: 0 0 25px rgba(255, 0, 60, 0.8), 0 0 50px rgba(255, 0, 60, 0.4);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+}
+
+/* Subtle micro-animations for interactive objects */
+.neon-glow-text {
+  text-shadow: 0 0 10px rgba(255, 0, 60, 0.8), 0 0 20px rgba(255, 0, 60, 0.4);
+}
+
+/* Scrollbar styles for the dashboard */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1a1d24;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.15);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #E11D48;
+}
+
+/* ==========================================
+   MASTER MIND AUTHENTICATED PREMIUM THEME OVERRIDES
+   ==========================================
+   Theme Name: Dark Topographical Luxury
+   Background: #1f2229 (with topographical SVG in .admin-theme-bg)
+   Card/Surface: #262932
+*/
+
+.auth-theme {
+  background-color: #1a1d24 !important;
+  color: #ffffff !important;
+}
+
+/* 
+ * ADMIN DASHBOARD GLOBAL TOPOGRAPHICAL THEME 
+ * Injects the #1a1d24 background and the topographical SVG pattern
+ */
+.admin-theme-bg {
+  background-color: #1a1d24;
+  background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23ffffff' fill-opacity='0.03' fill-rule='evenodd'/%3E%3C/svg%3E");
+  background-size: 150px 150px;
+}
+
+/* Background layout wraps */
+.auth-theme.min-h-screen,
+.auth-theme .bg-zinc-950,
+.auth-theme .bg-black {
+  background-color: #1a1d24 !important;
+  color: #ffffff !important;
+}
+
+/* Base text resets to force white text on admin pages */
+.auth-theme h1, .auth-theme h2, .auth-theme h3, .auth-theme span, .auth-theme div, .auth-theme td, .auth-theme th {
+  color: #ffffff;
+}
+
+/* Surface containers: Frosted Glass Apple-Style Cards, Tables, Modals */
+.auth-theme nav,
+.auth-theme .glassmorphism,
+.auth-theme .bg-zinc-900,
+.auth-theme .bg-zinc-900\/20,
+.auth-theme .bg-zinc-900\/30,
+.auth-theme .bg-zinc-900\/40,
+.auth-theme .bg-zinc-900\/50,
+.auth-theme .bg-zinc-900\/60,
+.auth-theme .bg-black\/30,
+.auth-theme .bg-black\/40,
+.auth-theme .bg-black\/50,
+.auth-theme .bg-zinc-950\/80 {
+  background-color: rgba(38, 41, 50, 0.75) !important;
+  backdrop-filter: blur(20px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2), 
+              0 1px 3px rgba(0, 0, 0, 0.1),
+              inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  color: #ffffff !important;
+}
+
+/* Sliding drawers: Writable side panels require solid white backgrounds to prevent background elements from showing through and obscuring text */
+.auth-theme [class*="max-w-[500px]"],
+.auth-theme [class*="max-w-[540px]"] {
+  background-color: #262932 !important;
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Nav Subheader and dividers */
+.auth-theme nav div {
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Global borders */
+.auth-theme border,
+.auth-theme .border-zinc-200,
+.auth-theme .border-gray-200,
+.auth-theme .border-zinc-900\/40,
+.auth-theme .border-zinc-900\/60,
+.auth-theme .border-zinc-950 {
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Text elements override */
+.auth-theme .text-gray-800,
+.auth-theme .text-zinc-800,
+.auth-theme .text-zinc-900,
+.auth-theme h1,
+.auth-theme h2,
+.auth-theme h3,
+.auth-theme h4,
+.auth-theme h5,
+.auth-theme h6 {
+  color: #ffffff !important;
+}
+
+/* Secondary labels and info text */
+.auth-theme .text-zinc-500,
+.auth-theme .text-gray-500,
+.auth-theme .text-zinc-600 {
+  color: #a1a1aa !important;
+}
+
+/* Primary Accents (#38bdf8) - Text colors */
+.auth-theme .text-red-500,
+.auth-theme .text-red-600,
+.auth-theme .text-amber-500,
+.auth-theme .text-amber-400,
+.auth-theme .text-amber-600,
+.auth-theme .metallic-text {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  background-clip: initial !important;
+  color: #38bdf8 !important;
+}
+
+/* Primary Accents (#38bdf8) - Action buttons */
+.auth-theme .bg-amber-500,
+.auth-theme .bg-amber-400,
+.auth-theme .bg-amber-600,
+.auth-theme .bg-red-500,
+.auth-theme .bg-red-600,
+.auth-theme button[class*="bg-amber-500"],
+.auth-theme button[class*="bg-red-500"] {
+  background-color: rgba(56, 189, 248, 0.1) !important;
+  color: #38bdf8 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.15) !important;
+  border: 1px solid rgba(56, 189, 248, 0.5) !important;
+}
+
+.auth-theme button[class*="bg-amber-500"]:hover,
+.auth-theme button[class*="bg-red-500"]:hover {
+  background-color: rgba(56, 189, 248, 0.2) !important;
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.3) !important;
+}
+
+/* Sub-nav and highlight overlays */
+.auth-theme .bg-amber-500\/5,
+.auth-theme .bg-red-500\/5,
+.auth-theme .bg-gray-50 {
+  background-color: rgba(56, 189, 248, 0.05) !important;
+}
+.auth-theme .border-amber-500,
+.auth-theme .border-red-500 {
+  border-color: #38bdf8 !important;
+}
+
+/* Shadows and glow adaptations */
+.auth-theme .shadow-\[0_0_15px_rgba\(255\,0\,60\,0\.3\)\] {
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15) !important;
+}
+.auth-theme .shadow-\[0_0_15px_rgba\(245\,158\,11\,0\.25\)\] {
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15) !important;
+}
+.auth-theme .shadow-\[0_0_25px_rgba\(245\,158\,11\,0\.4\)\] {
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.2) !important;
+}
+
+/* Input elements styling */
+.auth-theme input,
+.auth-theme select,
+.auth-theme textarea {
+  background-color: #1f2229 !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+.auth-theme input:focus,
+.auth-theme select:focus,
+.auth-theme textarea:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2) !important;
+}
+
+/* Tables configuration (Ant Design / Native) */
+.auth-theme th,
+.auth-theme .ant-table-cell {
+  background-color: #1f2229 !important;
+  color: #a1a1aa !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+.auth-theme tr:hover td,
+.auth-theme .ant-table-row:hover > td {
+  background-color: rgba(56, 189, 248, 0.05) !important;
+}
+.auth-theme tr,
+.auth-theme td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  color: #ffffff !important;
+}
+
+/* Modals and Dropdowns */
+.auth-theme .ant-modal-content,
+.auth-theme .ant-select-dropdown {
+  background-color: #262932 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+.auth-theme .ant-select-item-option-content {
+  color: #ffffff !important;
+}
+.auth-theme .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background-color: rgba(56, 189, 248, 0.2) !important;
+}
+
+/* Hover fixes */
+.auth-theme .hover\:text-white:hover,
+.auth-theme [class*="hover:text-white"]:hover,
+.auth-theme button:hover span {
+  color: #38bdf8 !important;
+}
+
+/* Dynamic slide-in fade-in transition micro-animation for page redirect redirects */
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-theme main {
+  animation: pageFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+/* Writable/clickable premium cursor and custom selection adjustments */
+.auth-theme {
+  cursor: default;
+}
+
+.auth-theme ::selection {
+  background-color: rgba(225, 29, 72, 0.12) !important;
+  color: #E11D48 !important;
+}
