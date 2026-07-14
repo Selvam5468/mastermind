@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Home, Dumbbell, MapPin, Phone, Mail } from "lucide-react";
+import { Dumbbell } from "lucide-react";
 
 export default function TopNavbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -16,60 +16,68 @@ export default function TopNavbar() {
   }, []);
 
   return (
-    <motion.nav
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ type: "spring", stiffness: 100, damping: 20, delay: 2.5 }}
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ease-in-out px-8 md:px-24 py-4 flex items-center justify-between ${
-        scrolled 
-          ? "bg-[#1f2229]/80 backdrop-blur-md shadow-lg border-b border-white/10" 
-          : "bg-transparent"
-      }`}
-    >
-      <div className="flex items-center gap-4 cursor-pointer">
-        {/* True Yellow Logo matching image */}
-        <div className="overflow-hidden shrink-0">
-          <img src="/Logo.png" alt="Master Mind Logo" className="h-10 w-10 md:h-12 md:w-12 object-contain" />
+    <>
+      {/* Top Header */}
+      <motion.nav
+        initial={{ y: -50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+        className="fixed top-0 left-0 w-full z-50 px-8 py-6 flex items-center justify-between pointer-events-none"
+      >
+        {/* Left Logo (User requested to keep original gym logo design) */}
+        <div className="flex items-center gap-3 pointer-events-auto">
+          <div className="overflow-hidden shrink-0">
+            <img src="/Logo.png" alt="Master Mind Logo" className="h-10 w-10 md:h-12 md:w-12 object-contain" />
+          </div>
+          <div className="hidden sm:flex flex-col justify-center">
+            <span className="font-black tracking-[0.1em] text-xl uppercase text-yellow-400 leading-none mb-1">
+              MASTER MIND
+            </span>
+            <span className="text-[10px] font-medium tracking-[0.2em] uppercase text-zinc-300 leading-none">
+              Fitness Studio
+            </span>
+          </div>
         </div>
-        <div className="hidden sm:flex flex-col justify-center">
-          <span className="font-black tracking-[0.15em] text-lg uppercase text-yellow-400 leading-none mb-1">
-            MASTER MIND
-          </span>
-          <span className="text-[9px] font-semibold tracking-[0.3em] uppercase text-zinc-400 leading-none">
-            Fitness Studio
-          </span>
+
+        {/* Right Button (Your SET 0) */}
+        <div className="pointer-events-auto">
+          <button className="flex items-center gap-3 px-5 py-2.5 bg-[#1A1A1A]/80 backdrop-blur-md border border-white/10 rounded-md hover:bg-[#2A2A2A] transition-colors">
+            <Dumbbell className="w-4 h-4 text-zinc-400" />
+            <span className="text-sm font-medium text-white tracking-wide">Your SET</span>
+            <span className="flex items-center justify-center bg-[#E54826] text-white text-[10px] font-bold w-4 h-4 rounded-sm leading-none">
+              0
+            </span>
+          </button>
         </div>
-      </div>
+      </motion.nav>
 
-      <div className="hidden md:flex items-center gap-8">
-        {[
-          { name: "Home", href: "#" },
-          { name: "About", href: "#about" },
-          { name: "Programs", href: "#programs" },
-          { name: "Contact us", href: "#footer" },
-        ].map((item) => (
-          <a
-            key={item.name}
-            href={item.href}
-            className="font-bold text-sm tracking-wide text-zinc-300 hover:text-white transition-colors"
-          >
-            {item.name}
-          </a>
-        ))}
-      </div>
-
-      <div className="hidden md:flex items-center gap-4">
-        {/* Outlined Pill Button from Image */}
-        <a href="#footer" className="flex items-center gap-2 px-6 py-2.5 border border-white/40 text-white rounded-full hover:bg-white hover:text-black transition-all cursor-pointer">
-          <span className="font-medium text-sm tracking-wide">Contact us</span>
-        </a>
-      </div>
-
-      <div className="md:hidden flex gap-4 items-center text-white">
-        <Mail className="w-5 h-5 cursor-pointer hover:text-white/80 transition-colors" />
-        <Home className="w-5 h-5 cursor-pointer hover:text-white/80 transition-colors" />
-        <Dumbbell className="w-5 h-5 cursor-pointer hover:text-white/80 transition-colors" />
-      </div>
-    </motion.nav>
+      {/* Bottom Floating Navigation */}
+      <motion.div
+        initial={{ y: 50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
+        className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+      >
+        <div className="flex items-center gap-1 px-2 py-2 bg-[#1A1A1A]/90 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl">
+          {[
+            { name: "Start", active: true },
+            { name: "Machines", active: false },
+            { name: "Programs", active: false },
+            { name: "Coaches", active: false },
+            { name: "Transformations", active: false },
+            { name: "Memberships", active: false },
+          ].map((item, idx) => (
+            <button
+              key={idx}
+              className={`px-5 py-2.5 text-sm tracking-wide font-medium rounded-xl transition-colors flex items-center gap-2 ${
+                item.active ? "text-white" : "text-zinc-400 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+      </motion.div>
+    </>
   );
 }

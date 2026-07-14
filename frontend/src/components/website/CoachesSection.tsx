@@ -101,28 +101,27 @@ function CoachCard({ name, role, image, spec }: CoachCardProps) {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/50 to-black pointer-events-none" />
 
         {/* Top bar info */}
-        <div className="relative z-10 flex justify-between items-start" style={{ transform: "translateZ(30px)" }}>
-          <div className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[9px] font-bold tracking-widest text-[#ffb3b1] uppercase">
+        <div className="absolute top-4 left-4 z-10 flex gap-2">
+          <div className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[9px] font-bold tracking-widest text-[#FFD400] uppercase">
             {spec}
           </div>
-          <Dumbbell className="w-5 h-5 text-zinc-500 group-hover:text-[#ffb3b1] transition-colors" />
+          <Dumbbell className="w-5 h-5 text-zinc-500 group-hover:text-[#FFD400] transition-colors" />
         </div>
 
         {/* Bottom content */}
         <div className="relative z-10 space-y-4" style={{ transform: "translateZ(40px)" }}>
           <div>
-            <span className="text-[10px] text-rose-500 uppercase tracking-widest block font-bold">
+            <span className="text-[10px] text-[#FFD400] uppercase tracking-widest block font-bold">
               {role}
             </span>
-            <h3 className="text-3xl font-black font-headline text-white mt-1 group-hover:text-[#ffb3b1] transition-colors">
+            <h3 className="text-3xl font-black font-headline text-white mt-1 group-hover:text-[#FFD400] transition-colors">
               {name}
             </h3>
           </div>
-
-          <div className="flex gap-4 pt-2 text-zinc-400 group-hover:text-white transition-colors">
-            <InstagramIcon className="w-4 h-4 hover:text-[#ffb3b1] cursor-pointer" />
-            <LinkedinIcon className="w-4 h-4 hover:text-[#ffb3b1] cursor-pointer" />
-            <Shield className="w-4 h-4 hover:text-[#ffb3b1] cursor-pointer" />
+          <div className="flex gap-4 text-zinc-400">
+            <InstagramIcon className="w-4 h-4 hover:text-[#FFD400] cursor-pointer" />
+            <LinkedinIcon className="w-4 h-4 hover:text-[#FFD400] cursor-pointer" />
+            <Shield className="w-4 h-4 hover:text-[#FFD400] cursor-pointer" />
           </div>
         </div>
       </motion.div>
@@ -155,27 +154,34 @@ interface CoachesSectionProps {
   coaches?: any[];
 }
 
+import { FadeUpReveal, StaggerGroup } from "@/components/website/AnimationWrappers";
+
+// (Keep interface and default values, just updating the export function)
 export default function CoachesSection({ coaches = [] }: CoachesSectionProps) {
   const displayCoaches = coaches.length > 0 ? coaches : defaultCoaches;
 
   return (
-    <section className="py-24 px-6 md:px-24 bg-[#0A0A0C]">
+    <section className="py-24 px-6 md:px-24 bg-transparent overflow-hidden">
       <div className="max-w-7xl mx-auto space-y-12">
         {/* Title */}
-        <div className="text-center mb-16">
-          <span className="text-xs uppercase tracking-[0.3em] text-[#ffb3b1]">
-            [ The Architects of Iron ]
-          </span>
-          <h2 className="text-4xl md:text-6xl font-black font-headline text-white mt-2 uppercase tracking-tight">
-            OUR <span className="text-rose-500">TRAINERS</span>
-          </h2>
-          <p className="text-zinc-400 text-sm max-w-lg mx-auto leading-relaxed mt-4">
-            Coached by world-renowned athletes. Our team consists of elite fitness professionals who live, breathe, and teach performance.
-          </p>
-        </div>
+        <FadeUpReveal>
+          <div className="flex flex-col md:flex-row justify-between items-end gap-6 mb-16">
+            <div className="max-w-2xl space-y-4">
+              <span className="text-xs uppercase tracking-[0.3em] text-[#FFD400]">
+                [ The Command Center ]
+              </span>
+              <h2 className="text-4xl md:text-6xl font-black font-headline text-white uppercase tracking-tight">
+                ELITE <span className="text-[#FFD400]">COMMANDERS</span>
+              </h2>
+              <p className="text-zinc-400 text-sm max-w-lg mx-auto leading-relaxed mt-4">
+                Coached by world-renowned athletes. Our team consists of elite fitness professionals who live, breathe, and teach performance.
+              </p>
+            </div>
+          </div>
+        </FadeUpReveal>
 
         {/* Coaches Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <StaggerGroup className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {displayCoaches.map((coach, idx) => (
             <CoachCard
               key={idx}
@@ -185,7 +191,7 @@ export default function CoachesSection({ coaches = [] }: CoachesSectionProps) {
               image={coach.image || coach.profile_picture || "https://images.unsplash.com/photo-1567013127542-490d757e51fc?q=80&w=600&auto=format&fit=crop"}
             />
           ))}
-        </div>
+        </StaggerGroup>
       </div>
     </section>
   );

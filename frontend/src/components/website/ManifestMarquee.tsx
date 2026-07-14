@@ -57,7 +57,7 @@ export default function ManifestMarquee({ announcementText, isActive = true }: M
 
       {/* Row 2: Right to Left */}
       <div className="flex w-[200%] overflow-hidden whitespace-nowrap">
-        <div className="flex gap-16 pr-16 text-3xl md:text-5xl font-black uppercase text-[#ffb3b1] tracking-[0.25em] font-headline animate-marquee-rtl">
+        <div className="flex gap-16 pr-16 text-3xl md:text-5xl font-black uppercase text-[#FFD400] tracking-[0.25em] font-headline animate-marquee-rtl">
           {statements.concat(statements).map((text, idx) => (
             <span key={idx} className="inline-block">
               {text}

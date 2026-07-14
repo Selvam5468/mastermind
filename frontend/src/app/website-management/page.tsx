@@ -28,7 +28,7 @@ export default function WebsiteManagement() {
   const [settingsForm, setSettingsForm] = useState({
     gym_name: "", address: "", phone: "", email: "", google_maps_link: "",
     facebook_link: "", instagram_link: "", twitter_link: "",
-    announcement_text: "", is_announcement_active: true
+    announcement_text: "", is_announcement_active: true, hero_video: ""
   });
 
   // Modal specific states
@@ -91,7 +91,8 @@ export default function WebsiteManagement() {
             instagram_link: settingsData[0].instagram_link || "",
             twitter_link: settingsData[0].twitter_link || "",
             announcement_text: settingsData[0].announcement_text || "",
-            is_announcement_active: settingsData[0].is_announcement_active
+            is_announcement_active: settingsData[0].is_announcement_active,
+            hero_video: settingsData[0].hero_video || ""
           });
         }
       }
@@ -242,6 +243,21 @@ export default function WebsiteManagement() {
               onChange={e => setSettingsForm({...settingsForm, google_maps_link: e.target.value})}
               className="w-full bg-black border border-zinc-800 rounded-xl p-3 text-white focus:border-[#38bdf8] focus:outline-none transition-colors"
             />
+          </div>
+          <div className="space-y-1 md:col-span-2">
+            <label className="text-xs text-zinc-500 uppercase tracking-widest font-bold flex items-center gap-2"><Video className="w-4 h-4"/> Hero Background Video Upload</label>
+            <div className="flex gap-4 items-center">
+              <input
+                type="file"
+                accept="video/mp4,video/webm"
+                onChange={e => handleFileUpload(e, setSettingsForm, settingsForm, 'hero_video')}
+                className="w-full bg-black border border-zinc-800 rounded-xl p-2 text-white file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#38bdf8] file:text-black hover:file:bg-[#0ea5e9]"
+              />
+              {settingsForm.hero_video && settingsForm.hero_video.length > 50 && (
+                <div className="text-xs text-[#38bdf8] font-bold shrink-0">Video Uploaded ✓</div>
+              )}
+            </div>
+            <p className="text-[10px] text-zinc-500 mt-1">Upload an MP4 or WebM video to display on the public website landing page background.</p>
           </div>
         </div>
       </div>

@@ -45,11 +45,11 @@ export default function HotspotsSection({ gallery = [] }: { gallery?: any[] }) {
       <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-12 items-center">
         {/* Left text panel */}
         <div className="w-full lg:w-1/3 space-y-6">
-          <span className="text-xs uppercase tracking-[0.3em] text-[#ffb3b1]">
-            [ Architectural Concept ]
+          <span className="text-xs uppercase tracking-[0.3em] text-[#FFD400]">
+            [ Infrastructure Intelligence ]
           </span>
-          <h2 className="text-4xl md:text-6xl font-black font-headline text-white leading-none">
-            GYM <span className="text-rose-500">FACILITIES</span>
+          <h2 className="text-4xl md:text-6xl font-black font-headline text-white mt-3 uppercase tracking-tight">
+            FACILITY <span className="text-[#FFD400]">HOTSPOTS</span>
           </h2>
           <p className="text-zinc-400 text-sm leading-relaxed">
             Our premium facility was engineered to promote extreme biomechanical output. Every sector coordinates focus, physics, and recovery. Hover over the glowing hotspots to audit our layout.
@@ -67,7 +67,7 @@ export default function HotspotsSection({ gallery = [] }: { gallery?: any[] }) {
                   transition={{ duration: 0.3 }}
                   className="glass-card p-6 rounded-xl border border-white/10"
                 >
-                  <h4 className="text-lg font-bold uppercase tracking-wider text-[#ffb3b1]">
+                  <h4 className="text-lg font-bold uppercase tracking-wider text-[#FFD400]">
                     {hotspots.find((h) => h.id === activePin)?.title}
                   </h4>
                   <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
@@ -101,13 +101,13 @@ export default function HotspotsSection({ gallery = [] }: { gallery?: any[] }) {
               onMouseEnter={() => setActivePin(pin.id)}
             >
               {/* Radial pulse animation */}
-              <span className="absolute -inset-2.5 rounded-full bg-rose-500/25 animate-ping opacity-75" />
+              <span className="absolute -inset-2.5 rounded-full bg-[#FFD400]/25 animate-ping opacity-75" />
               
               <div
                 className={`relative w-8 h-8 rounded-full flex items-center justify-center border transition-all duration-300 ${
                   activePin === pin.id
-                    ? "bg-[#ffb3b1] border-[#ffb3b1] text-black"
-                    : "bg-black/80 border-white/20 text-[#ffb3b1]"
+                    ? "bg-[#FFD400] border-[#FFD400] text-black"
+                    : "bg-black/80 border-white/20 text-[#FFD400]"
                 }`}
               >
                 <MapPin className="w-4 h-4" />
@@ -115,7 +115,7 @@ export default function HotspotsSection({ gallery = [] }: { gallery?: any[] }) {
 
               {/* Mobile/Tablet Detail Overlay Tooltip */}
               <div className="absolute left-1/2 -translate-x-1/2 bottom-10 w-48 p-3 rounded-lg bg-black/90 border border-white/10 text-white opacity-0 pointer-events-none group-hover/pin:opacity-100 lg:group-hover/pin:opacity-0 transition-opacity duration-300 z-20">
-                <h5 className="text-xs font-bold uppercase text-[#ffb3b1]">{pin.title}</h5>
+                <h5 className="text-xs font-bold uppercase text-[#FFD400]">{pin.title}</h5>
                 <p className="text-[10px] text-zinc-400 mt-1 leading-normal">{pin.desc}</p>
               </div>
             </div>

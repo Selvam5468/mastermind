@@ -98,7 +98,7 @@ function Particles({ count = 800 }) {
       </bufferGeometry>
       <pointsMaterial
         size={0.035}
-        color="#ffb3b1" /* Primary Pink/Rose color */
+        color="#FFD400" /* Primary Pink/Rose color */
         transparent
         opacity={0.65}
         blending={THREE.AdditiveBlending}
@@ -170,7 +170,7 @@ function MetallicLogo() {
       <mesh position={[0, 0, 0.005]}>
         <torusGeometry args={[1.08, 0.025, 16, 64]} />
         <meshPhysicalMaterial
-          color="#ffb3b1"
+          color="#FFD400"
           metalness={1.0}
           roughness={0.1}
           clearcoat={1.0}
@@ -206,7 +206,7 @@ export default function HeroCanvas() {
   if (!mounted) {
     return (
       <div className="absolute inset-0 bg-[#0A0A0C] flex items-center justify-center">
-        <div className="w-12 h-12 border-2 border-t-[#ffb3b1] border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin"></div>
+        <div className="w-12 h-12 border-2 border-t-[#FFD400] border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -222,7 +222,7 @@ export default function HeroCanvas() {
         {/* Lights */}
         <directionalLight position={[5, 5, 5]} intensity={1.5} />
         <directionalLight position={[-5, 3, -5]} intensity={0.5} />
-        <pointLight position={[0, 0, 0.5]} intensity={3} distance={6} color="#ffb3b1" />
+        <pointLight position={[0, 0, 0.5]} intensity={3} distance={6} color="#FFD400" />
         <pointLight position={[0, 1.5, 0.5]} intensity={1.5} distance={4} color="#bb152c" />
 
         {/* 3D Elements */}

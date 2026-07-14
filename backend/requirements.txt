@@ -1,0 +1,14 @@
+# Core Django
+Django>=5.0,<6.0
+djangorestframework>=3.14.0
+django-cors-headers>=4.3.0
+
+# Third-party integrations
+requests>=2.31.0
+pillow>=10.2.0
+
+# Production / Cloud deployment (Optional but recommended)
+gunicorn>=21.2.0
+whitenoise>=6.6.0
+psycopg2-binary>=2.9.9
+python-dotenv>=1.0.0

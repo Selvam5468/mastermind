@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { FadeUpReveal } from "@/components/website/AnimationWrappers";
 
 const defaultReviews = [
   {
@@ -42,68 +43,70 @@ export default function TestimonialsSection({ testimonials = [] }: TestimonialsS
   };
 
   return (
-    <section className="py-24 px-6 md:px-24 bg-[#0A0A0C] relative overflow-hidden border-b border-white/5">
-      <div className="max-w-4xl mx-auto space-y-12 relative z-10">
-        {/* Header */}
-        <div className="text-center space-y-3">
-          <span className="text-xs uppercase tracking-[0.3em] text-[#ffb3b1]">
-            [ Field Reports ]
-          </span>
-          <h2 className="text-4xl md:text-6xl font-black font-headline text-white">
-            GYM <span className="text-rose-500">FEEDBACKS</span>
-          </h2>
-        </div>
+    <section className="py-24 px-6 md:px-24 bg-transparent relative overflow-hidden border-b border-white/5">
+      <FadeUpReveal>
+        <div className="max-w-4xl mx-auto space-y-12 relative z-10">
+          {/* Header */}
+          <div className="text-center mb-16">
+            <span className="text-xs uppercase tracking-[0.3em] text-[#FFD400]">
+              [ Frontline Reports ]
+            </span>
+            <h2 className="text-4xl md:text-6xl font-black font-headline text-white uppercase tracking-tight mt-3">
+              MEMBER <span className="text-[#FFD400]">TESTIMONIES</span>
+            </h2>
+          </div>
 
-        {/* Carousel Card */}
-        <div className="relative glass-card rounded-3xl p-8 md:p-12 border border-white/10 min-h-[250px] flex flex-col justify-between">
-          <Quote className="absolute top-6 right-8 w-16 h-16 text-rose-500/10 pointer-events-none" />
-          
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
-            >
-              <p className="text-lg md:text-2xl font-light text-zinc-200 italic leading-relaxed">
-                "{displayReviews[index].quote || displayReviews[index].review}"
-              </p>
-              
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-t border-white/5 pt-6">
-                <div>
-                  <h4 className="text-lg font-bold text-[#ffb3b1] uppercase">
-                    {displayReviews[index].author || displayReviews[index].member_name}
-                  </h4>
-                  <p className="text-xs text-zinc-500 uppercase tracking-wider">
-                    {displayReviews[index].role}
-                  </p>
+          {/* Carousel Card */}
+          <div className="relative glass-card rounded-3xl p-8 md:p-12 border border-white/10 min-h-[250px] flex flex-col justify-between">
+            <Quote className="absolute top-6 right-8 w-16 h-16 text-[#FFD400]/10 pointer-events-none" />
+            
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.3 }}
+                className="space-y-6"
+              >
+                <p className="text-lg md:text-2xl font-light text-zinc-200 italic leading-relaxed">
+                  "{displayReviews[index].quote || displayReviews[index].review}"
+                </p>
+                
+                <div className="flex items-center justify-between border-t border-white/10 pt-6">
+                  <div className="flex flex-col">
+                    <h4 className="text-lg font-bold text-[#FFD400] uppercase">
+                      {displayReviews[index].author || displayReviews[index].member_name}
+                    </h4>
+                    <span className="text-xs text-zinc-500 uppercase tracking-widest mt-1">
+                      {displayReviews[index].role}
+                    </span>
+                  </div>
+                  <div className="px-4 py-1.5 bg-[#FFD400]/10 border border-[#FFD400]/20 rounded-full text-xs font-bold text-[#FFD400]">
+                    {displayReviews[index].stat || `${displayReviews[index].rating || 5} STARS`}
+                  </div>
                 </div>
-                <div className="px-4 py-1.5 bg-rose-500/10 border border-rose-500/20 rounded-full text-xs font-bold text-[#ffb3b1]">
-                  RESULT // {displayReviews[index].stat || `${displayReviews[index].rating || 5} STARS`}
-                </div>
-              </div>
-            </motion.div>
-          </AnimatePresence>
+              </motion.div>
+            </AnimatePresence>
 
-          {/* Controls Bar */}
-          <div className="flex justify-end gap-3 mt-8">
-            <button
-              onClick={handlePrev}
-              className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 hover:border-[#ffb3b1] text-zinc-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              onClick={handleNext}
-              className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 hover:border-[#ffb3b1] text-zinc-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
+            {/* Controls Bar */}
+            <div className="flex gap-4 mt-8">
+              <button
+                onClick={handlePrev}
+                className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 hover:border-[#FFD400] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                onClick={handleNext}
+                className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 hover:border-[#FFD400] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </FadeUpReveal>
     </section>
   );
 }

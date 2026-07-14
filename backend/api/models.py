@@ -898,6 +898,7 @@ class WebsiteSetting(models.Model):
     twitter_link = models.URLField(blank=True, null=True)
     announcement_text = models.CharField(max_length=500, blank=True, null=True, help_text="Text for the scrolling marquee")
     is_announcement_active = models.BooleanField(default=True)
+    hero_video = models.TextField(blank=True, null=True, help_text="Base64 or URL of the hero video")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

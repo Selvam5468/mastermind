@@ -89,7 +89,7 @@ export default function CustomCursor() {
         animate={{
           scale: hovered ? 1.5 : 1,
           backgroundColor: hovered ? "rgba(255, 179, 177, 0.2)" : "rgba(255, 179, 177, 0)",
-          borderColor: hovered ? "#ffb3b1" : "rgba(255, 179, 177, 0.4)",
+          borderColor: hovered ? "#FFD400" : "rgba(255, 212, 0, 0.4)",
         }}
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
       />
